@@ -1,0 +1,168 @@
+IBD-TECH GESTION DE VENTAS - GUIA PASO A PASO
+=============================================
+
+Este paquete tiene el programa completo. Funciona sin Internet,
+guarda los datos en tu computadora y no pide contrasena.
+
+Tu cuenta gratuita no me permite crear el .exe desde aqui, asi que
+el .exe se crea en TU computadora con Windows 10. Es una sola vez
+y se hace con doble clic.
+
+
+PASO A (opcional): PROBAR EL PROGRAMA ANTES DE CREAR EL .EXE
+------------------------------------------------------------
+1. Instala Python (gratis): https://www.python.org/downloads/
+   - Al instalar, MARCA la casilla "Add python.exe to PATH".
+2. Descomprime esta carpeta en tu computadora (por ejemplo en Documentos).
+   No ejecutes los archivos desde dentro del .zip.
+3. Haz doble clic en  1_PROBAR_SIN_INSTALAR.bat
+   La primera vez necesita Internet unos segundos.
+4. Se abre una ventana con el programa.
+
+
+PASO B: CREAR EL PROGRAMA (.EXE)
+--------------------------------
+1. Haz doble clic en  2_CREAR_EXE.bat
+2. Espera unos minutos. Al final dice "Listo".
+3. El programa queda en  dist\IBD-TECH\IBD-TECH.exe
+
+
+PASO C: CREAR EL INSTALADOR (Setup)
+-----------------------------------
+1. Instala Inno Setup (gratis): https://jrsoftware.org/isdl.php
+   Dejalo con las opciones por defecto.
+2. Haz doble clic en  3_CREAR_INSTALADOR.bat
+3. Se crea  instalador\IBD-TECH-Instalador.exe
+   Ese es el archivo que instalas en la computadora del negocio.
+   El instalador no pide permisos de administrador y crea un acceso
+   directo en el Escritorio y en el menu Inicio.
+
+
+DONDE SE GUARDAN TUS COSAS
+--------------------------
+- Datos del negocio:   %APPDATA%\IBD-TECH\datos.json
+- Copias de seguridad: Documentos\IBD-TECH Respaldos
+- Reportes exportados: Documentos\IBD-TECH Reportes
+  (la carpeta de copias se puede cambiar desde RESPALDOS)
+- Al desinstalar, tus datos NO se borran.
+- Se hace una copia automatica una vez al dia. Para pasar los datos
+  a otra computadora, copia un archivo de la carpeta de respaldos y
+  usa RESPALDOS > "Restaurar desde otro archivo".
+
+
+COMO FUNCIONA (en pocas palabras)
+---------------------------------
+- Cerrar la ventana cierra el programa. Los datos se guardan solos.
+- Usa Microsoft Edge (viene con Windows 10) para mostrar la ventana.
+  No necesita Internet ni emuladores.
+- Cada mes tiene su propio dolar, precios y costos. El factor de envio
+  (USD por kilo) se pone en cada producto, segun la ruta (Miami, China...).
+  Al abrir un mes nuevo copia los valores del anterior y los meses
+  viejos no cambian. Para otro mes, usa "+ Agregar mes..." arriba.
+- En PRODUCTOS: escribe el dolar del mes, crea el producto, completa
+  precio, peso y "Cargar stock", y pulsa GUARDAR MES.
+- Si falta el costo de un producto, el programa lo avisa en vez de
+  mostrar una ganancia falsa.
+
+
+SI ALGO FALLA
+-------------
+- Windows SmartScreen puede decir "Windows protegio su PC" porque el
+  programa no tiene firma digital paga. Pulsa "Mas informacion" y
+  luego "Ejecutar de todas formas". Es normal en programas propios.
+- Si hay un error, mira el archivo  %APPDATA%\IBD-TECH\errores.log
+  y mandamelo.
+
+
+=====================================================================
+SINCRONIZACION CON EL CELULAR (version 1.1)
+=====================================================================
+Los datos de la PC y del celular se guardan en un servicio en linea
+gratuito (Supabase). Cada aparato guarda todo en si mismo y funciona
+sin Internet; cuando hay conexion, se envian y reciben los cambios.
+
+PASO A. Crear la cuenta en Supabase (una sola vez)
+ 1. Entra a https://supabase.com y crea una cuenta gratis.
+ 2. "New project": ponle nombre IBD-TECH, inventa una clave de base
+    de datos (guardala), region cercana (South America) y espera 2 min.
+ 3. Menu izquierdo > SQL Editor > New query. Abre el archivo
+    sincronizacion_supabase.sql, copia todo, pegalo y pulsa RUN.
+ 4. Menu Authentication > Users > Add user > Create new user:
+    pon tu correo y una clave, y marca "Auto Confirm User".
+ 5. Authentication > Sign In / Providers (o Settings): desactiva
+    "Allow new users to sign up" para que nadie mas pueda crear cuentas.
+ 6. Menu Project Settings > API: copia "Project URL" y la clave
+    "anon public" (la publica; NUNCA la "service_role").
+
+PASO B. Conectar la PC
+ - Actualiza la aplicacion (2_CREAR_EXE.bat y 3_CREAR_INSTALADOR.bat y
+   vuelve a instalar). Abre IBD-TECH > SINCRONIZACION (o toca la
+   etiqueta de arriba), pega URL y clave, tu correo y clave, y pulsa
+   Conectar. Tus datos actuales se suben solos.
+
+PASO C. Instalar en el celular
+ 1. Entra a https://app.netlify.com/drop (cuenta gratis) y arrastra la
+    carpeta "movil" de este paquete. Te da una direccion https.
+ 2. Abre esa direccion en Chrome (Android) o Safari (iPhone).
+ 3. Menu > "Anadir a pantalla de inicio" / "Instalar aplicacion".
+ 4. Abrela, entra a SINCRONIZACION, pega los mismos datos y Conectar.
+
+NOTAS
+ - La clave no se guarda; solo una sesion que se renueva sola.
+ - Si dos aparatos venden la ultima unidad sin conexion, el stock
+   puede quedar en negativo: el programa lo muestra para corregirlo.
+ - Restaurar un respaldo con sincronizacion activa se MEZCLA con lo
+   que hay en la nube; no vuelve atras lo ya sincronizado.
+ - En el celular no hay exportar Excel/PDF ni respaldos en archivo:
+   eso se hace desde la PC.
+
+
+=====================================================================
+NOVEDADES DE LA VERSION 1.2 (compras por lote)
+=====================================================================
+- Cada compra se guarda aparte, con fecha y hora, su cantidad, costo,
+  peso, factor de envio y el dolar con que se compro. Si el proveedor
+  cambia el precio, se carga otra compra del mismo producto.
+- PRODUCTOS > "Nuevo producto" o "Cargar compra": al pulsar Guardar
+  (y confirmar) la ventana se cierra y la cantidad se suma al stock.
+- Las ventas descuentan primero de la compra mas antigua y calculan la
+  ganancia con el costo de esa compra. Si una venta usa unidades de dos
+  compras, la ganancia es la suma de cada una.
+- Las ventas ya hechas no cambian aunque cambies el precio de venta.
+  Una compra agotada conserva la ganancia al precio que se vendio.
+- REPORTES: arriba aparece el inventario actual (unidades disponibles,
+  valor invertido y valor a la venta) con todo lo que hay hoy, de
+  todos los meses.
+- Al escribir numeros de dinero, los puntos de miles se ponen solos.
+- Tus datos de la version 1.1 se convierten solos al abrir: lo que
+  tenias como "comprado" pasa a ser una compra con su costo.
+- Para actualizar: 2_CREAR_EXE.bat, 3_CREAR_INSTALADOR.bat y ejecutar
+  el instalador. Despues vuelve a subir la carpeta "movil" a Netlify
+  (arrastrala de nuevo en la misma pagina de tu sitio, en Deploys).
+
+=====================================================================
+NOVEDADES DE LA VERSION 1.3 (borrar, editar y papelera)
+=====================================================================
+- EDITAR COMPRAS: en PRODUCTOS, cada compra tiene un boton "Editar"
+  (sirve para compras agotadas y disponibles). Puedes cambiar nombre,
+  fecha, unidades, costo, dolar, peso y factor de envio. Todo se
+  recalcula, tambien la ganancia de las ventas ya hechas con esa compra.
+  No se pueden poner menos unidades de las que ya se vendieron.
+- ELIMINAR: compras, productos, ventas (boton "Eliminar" junto a
+  "Anular"), clientes, servicios y gastos. Siempre pide confirmacion.
+  Al borrar una venta, las unidades vuelven al stock.
+- DESHACER: despues de borrar aparece un aviso con el boton "Deshacer"
+  durante 10 segundos.
+- PAPELERA (inicio > PAPELERA): todo lo borrado se guarda 30 dias.
+  Desde alli puedes "Recuperar" o "Borrar definitivamente". Tambien hay
+  "Vaciar papelera". Se sincroniza con el celular.
+- CONFIGURACION > REINICIAR DATOS: borra por periodo (Hoy, Ultimos 7
+  dias, Este mes, Meses anteriores o Borrar todo) y por tipo (ventas,
+  compras, gastos). "Borrar todo" pide escribir BORRAR. Antes de borrar
+  se crea una copia de seguridad y todo queda 30 dias en la Papelera.
+- Aviso honesto: "borrar definitivamente" quita el dato de la pantalla
+  y de la Papelera, pero el historial interno de operaciones (el que
+  usa la sincronizacion) conserva el registro original. Si algun dia
+  necesitas borrar datos sin dejar rastro, avisame y lo preparamos.
+- Para actualizar: 2_CREAR_EXE.bat, 3_CREAR_INSTALADOR.bat y ejecutar
+  el instalador. Despues vuelve a subir la carpeta "movil" a Netlify.

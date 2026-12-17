@@ -1,0 +1,50 @@
+name: Instalador de Windows
+
+# Se ejecuta al crear una etiqueta de versión (por ejemplo v1.3.1) o a mano desde la pestaña Actions.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  instalador:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: windows
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Instalar herramientas
+        run: python -m pip install pyinstaller openpyxl reportlab
+
+      - name: Crear el programa
+        run: python -m PyInstaller --noconfirm --clean --windowed --name IBD-TECH --icon web\favicon.ico --add-data "web;web" --collect-submodules reportlab --hidden-import openpyxl app.py
+
+      - name: Crear el instalador
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc instalador.iss
+          if ($LASTEXITCODE -ne 0) { throw "Falló Inno Setup" }
+          Copy-Item instalador\IBD-TECH-Instalador.exe IBD-TECH-Setup.exe
+
+      - name: Guardar el instalador (descarga desde Actions)
+        uses: actions/upload-artifact@v4
+        with:
+          name: IBD-TECH-Setup
+          path: windows/IBD-TECH-Setup.exe
+
+      - name: Publicar en Releases
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release create "${{ github.ref_name }}" IBD-TECH-Setup.exe --title "IBD-TECH ${{ github.ref_name }}" --notes "Instalador de IBD-TECH Gestión de Ventas para Windows 10/11. Descarga IBD-TECH-Setup.exe y ejecútalo. Tus datos se conservan al actualizar." --latest

@@ -1,0 +1,11 @@
+{
+  "version": "1.3.1",
+  "fecha": "2026-12-16",
+  "obligatoria": false,
+  "novedades": [
+    "Aviso automático cuando hay una versión nueva del programa",
+    "Editar compras, eliminar datos, papelera de reciclaje y reinicio por período",
+    "Compras por lote con costo y ganancia por compra"
+  ],
+  "descarga": "https://github.com/ibdtech-py/ibdtech-py.github.io/releases/latest"
+}
