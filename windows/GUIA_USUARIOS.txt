@@ -18,9 +18,17 @@ PASO 2. Crear la lista de usuarios y los permisos
 
 PASO 3. Crear la funcion que crea usuarios
   a) Menu de la izquierda: "Edge Functions" -> "Deploy a new function" -> "Via Editor".
-  b) Nombre de la funcion: exactamente   usuarios   (en minusculas).
-  c) Borra el codigo de ejemplo, abre el archivo  funcion_usuarios.ts , copia TODO y pegalo.
-  d) Toca "Deploy function". Deja activada la opcion "Verify JWT" (viene activada).
+  b) El editor trae un ejemplo (dice "Hello ..."). A la izquierda, en "FILES", puede haber uno o dos archivos.
+     Deja UN SOLO archivo: si hay otro (por ejemplo file2.ts), tocalo y borralo con el icono de papelera
+     o el menu de tres puntos > Delete.
+  c) Toca el archivo que quedo, haz clic dentro del codigo, presiona Ctrl+A y luego Supr: no debe quedar nada.
+  d) Abre el archivo  funcion_usuarios.ts  (en el Bloc de notas), presiona Ctrl+A y Ctrl+C.
+     Vuelve al editor de Supabase, haz clic en el codigo vacio y presiona Ctrl+V.
+  e) Abajo, en "Function name", debe decir exactamente:   usuarios   (en minusculas).
+  f) Toca "Deploy function". Espera unos segundos hasta que diga que se creo.
+  g) Si despues, al probar en el programa, sale un error que dice "Invalid JWT":
+     entra a la funcion "usuarios" > Details (o Settings) y desactiva "Verify JWT" / "Enforce JWT verification".
+     La funcion igual comprueba por su cuenta que quien la llama sea el administrador.
 
 PASO 4. Que nadie se pueda registrar solo
   a) Menu de la izquierda: "Authentication" -> "Sign In / Providers" (o "Providers") -> "Email".
