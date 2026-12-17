@@ -134,6 +134,15 @@ details.card .fld{margin-top:12px}
   #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:520px){.big-n{font-size:25px}.top h1{font-size:17px}input.num{width:130px}}
+  .tt{display:flex;flex-direction:column;align-items:flex-start}
+  .cred{align-self:stretch;display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:4px;color:var(--muted);font-size:12.5px;line-height:1.45}
+  .cred b{color:var(--fg);font-weight:600}
+  .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .tools .btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .tools .ic{font-size:16px;line-height:1}
+  .btn[disabled]{opacity:.45;cursor:not-allowed}
+  tr.und td{text-decoration:line-through;opacity:.55}
+  @media (max-width:520px){.tools .lbl{display:none}.tools .btn{padding:7px 10px}}
 </style>
 </head>
 <body>
@@ -141,14 +150,19 @@ details.card .fld{margin-top:12px}
 <div class="wrap">
   <header class="top">
     <div class="logo" aria-hidden="true">IBD</div>
-    <div><h1>IBD-TECH Gestión de Ventas</h1><div class="sub" id="sub">Funciona sin Internet · tus datos se guardan en esta computadora</div></div>
+    <div class="tt"><h1>IBD-TECH Gestión de Ventas</h1>
+      <div class="cred"><b>Creado por Ivan Baez</b><span>San Lorenzo - Paraguay</span><span>Tel: +595972250873</span><span>Versión 1.4.0</span></div></div>
     <span class="estado" id="estado"></span>
+    <div class="tools">
+      <button class="btn sm" id="b_undo" data-ur="undo" disabled aria-label="Deshacer"><span class="ic" aria-hidden="true">↶</span><span class="lbl">Deshacer</span></button>
+      <button class="btn sm" id="b_redo" data-ur="redo" disabled aria-label="Rehacer"><span class="ic" aria-hidden="true">↷</span><span class="lbl">Rehacer</span></button>
+    </div>
     <button class="badge" id="badge" data-go="sync" aria-label="Estado de la sincronización"></button>
   </header>
   <div class="monthbar"><label for="mes">Mes activo</label><select id="mes"></select>
     <span class="muted small">Cada mes guarda sus propios precios, costos y dólar.</span></div>
   <main id="view"></main>
-  <footer>IBD-TECH Gestión de Ventas · versión 1.3.1</footer>
+  <footer>IBD-TECH Gestión de Ventas · versión 1.4.0</footer>
 </div>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><div id="mb"></div><div id="ma"></div></div></div>
 <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
@@ -158,7 +172,7 @@ details.card .fld{margin-top:12px}
 (function(){
 'use strict';
 const TOKEN='@@TOKEN@@';
-const APP_VER='1.3.1';
+const APP_VER='1.4.0';
 const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -231,17 +245,62 @@ const cmpOp=(a,b)=>a.ts-b.ts||(a.id<b.id?-1:a.id>b.id?1:0);
 function rebuild(){
   Object.assign(S,COLS());S.alias={};S.voids={};
   S.ops.sort(cmpOp);
-  S.ops.forEach(o=>{try{applyOp(o)}catch(e){console.warn('operación omitida',o.id,e)}});
+  // deshacer/rehacer: un grupo de operaciones deshecho se salta (pero su renglón queda en el historial)
+  const canc=new Set();S.ops.forEach(o=>{if(o.type==='undo')canc.add(o.p.g);else if(o.type==='redo')canc.delete(o.p.g)});S.canc=canc;
+  S.ops.forEach(o=>{
+    if(o.g&&canc.has(o.g)){(o.log||[]).forEach(l=>S.log.unshift({t:o.at,m:o.m,tipo:l[0]+' (deshecho)',det:l[1],x:1}));return}
+    try{applyOp(o)}catch(e){console.warn('operación omitida',o.id,e)}});
   if(S.log.length>5000)S.log.length=5000;
   ensureMonth(curMonth());
   if(!S.month||!S.months[S.month])S.month=curMonth();
 }
-let lastTs=0;
+let lastTs=0,curG=null;
+const NOUND=['init','undo','redo','trash.purge','trash.empty'];
 function emit(type,p,logs){
   const ts=Math.max(Date.now(),lastTs+1);lastTs=ts;
   const id=ts.toString(36)+'-'+S.dev+'-'+rid().slice(0,4);
-  S.ops.push({id,dev:S.dev,ts,type,p,at:stamp(),m:S.month,log:logs||null,s:0});
+  const o={id,dev:S.dev,ts,type,p,at:stamp(),m:S.month,log:logs||null,s:0};
+  if(!NOUND.includes(type)){if(!curG){curG=id;setTimeout(()=>{curG=null},0)}o.g=curG}   // todo lo que sale de una misma acción comparte grupo
+  S.ops.push(o);
   rebuild();trigSync();return id;
+}
+/* ---- deshacer / rehacer: cada persona (o equipo) deshace lo suyo, en orden; se registra como operación y se sincroniza ---- */
+const urKey=o=>o.u||o.dev;
+function urInfo(){
+  const st={},info={};
+  S.ops.forEach(o=>{const k=urKey(o);
+    if(o.type==='undo'){const s=st[k];if(s){const i=s.u.lastIndexOf(o.p.g);if(i>=0){s.u.splice(i,1);s.r.push(o.p.g)}}}
+    else if(o.type==='redo'){const s=st[k];if(s){const i=s.r.lastIndexOf(o.p.g);if(i>=0){s.r.splice(i,1);s.u.push(o.p.g)}}}
+    else if(o.g){const s=st[k]||(st[k]={u:[],r:[]});
+      if(!info[o.g]){info[o.g]={g:o.g,ops:[]};s.u.push(o.g);s.r.length=0}
+      info[o.g].ops.push(o)}});
+  Object.keys(info).forEach(g=>{const ops=info[g].ops,l=ops.map(o=>o.log&&o.log[0]).filter(Boolean),n=ops.filter(o=>o.log&&o.log[0]).length;
+    info[g].label=l.length?(l[0][0]+': '+l[0][1]).slice(0,70)+(n>1?' (+'+(n-1)+' más)':''):'Cambio'});
+  return {st,info};
+}
+function myKey(){return S.dev}
+function urNext(kind){
+  const {st,info}=urInfo(),s=st[myKey()],list=s&&(kind==='undo'?s.u:s.r);
+  if(!list||!list.length)return null;
+  const g=list[list.length-1],inf=info[g],last=inf.ops[inf.ops.length-1],k=myKey();
+  const blocked=S.ops.some(o=>o.g&&urKey(o)!==k&&!S.canc.has(o.g)&&cmpOp(o,last)>0);
+  return {g,label:inf.label,blocked};
+}
+function updateUR(){
+  const bu=$('#b_undo'),br=$('#b_redo');if(!bu)return;
+  const u=urNext('undo'),r=urNext('redo');
+  bu.disabled=!u;br.disabled=!r;
+  bu.title=u?'Deshacer: '+u.label+' (Ctrl+Z)':'No hay nada para deshacer';br.title=r?'Rehacer: '+r.label+' (Ctrl+Y)':'No hay nada para rehacer';
+}
+function doUR(kind){
+  const n=urNext(kind);
+  if(!n){toast(kind==='undo'?'No hay nada para deshacer':'No hay nada para rehacer');return}
+  if(n.blocked){toast('No se puede '+(kind==='undo'?'deshacer':'rehacer')+' esto: otra persona ya cambió esos datos después.');return}
+  emit(kind,{g:n.g},[[kind==='undo'?'Deshacer':'Rehacer',n.label]]);
+  S.draft=null;if(S.view==='venta')resetRv();
+  if(S.pid&&!S.catalog.some(p=>p.id===S.pid))S.pid=null;
+  if(S.cid&&!S.clients.includes(S.cid))S.cid=null;
+  toast((kind==='undo'?'↶ Deshecho: ':'↷ Rehecho: ')+n.label);render();
 }
 /* ---- compras (lotes): cada compra guarda su costo, peso, factor y dólar; las ventas descuentan de la más antigua ---- */
 const byLot=(a,b)=>a.date<b.date?-1:a.date>b.date?1:a.time<b.time?-1:a.time>b.time?1:(a.ts-b.ts)||(String(a.id)<String(b.id)?-1:1);
@@ -566,7 +625,7 @@ async function runSync(){
   catch(e){Y.msg=(e&&e.message)||String(e);Y.status=(e&&e.code==='auth')?'noauth':(e instanceof TypeError?'offline':'error')}
   Y.busy=false;
   if(got){rebuild();if(typing()||!$('#modal').hidden)Y.dirty=true;else render()}
-  else{updBadge();if(S.view==='sync'&&!typing()&&$('#modal').hidden)render()}
+  else{updBadge();if((S.view==='sync'||S.view==='config')&&!typing()&&$('#modal').hidden)render()}
   persist();
   if(Y.again){Y.again=false;trigSync(300)}
 }
@@ -596,7 +655,7 @@ async function syConnect(){
     await scSave();Y.status='idle';Y.msg='';render();trigSync(0);toast('Conectado. Sincronizando…');
   }catch(e){toast(e instanceof TypeError?'No se pudo conectar. Revisa la dirección y tu Internet.':'No se pudo iniciar sesión: '+e.message)}
 }
-function vSync(){
+function syncCards(){
   const pend=S.ops.filter(o=>!o.s).length,conn=!!(SC&&SC.refresh);
   const st={off:'Apagada',idle:'Al día',syncing:'Sincronizando…',offline:'Sin conexión con el servicio',noauth:'Hay que volver a iniciar sesión',error:'Hubo un error'}[conn?Y.status:'off'];
   const form=`<label class="fld"><span>Dirección del proyecto</span><input id="sy_url" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" value="${esc(SC?SC.url:'')}"></label>
@@ -604,14 +663,15 @@ function vSync(){
    <label class="fld"><span>Correo</span><input id="sy_mail" type="email" autocomplete="username" value="${esc(SC?SC.email:'')}"></label>
    <label class="fld"><span>Contraseña</span><input id="sy_pass" type="password" autocomplete="current-password"></label>
    <div class="actions"><button class="btn primary" data-act="syConnect">Conectar</button></div>`;
-  return head('Sincronización')
-   +(conn?`<div class="card rows"><h3>Estado</h3>${row('Sincronización',st)}${row('Cuenta',esc(SC.email))}${row('Última vez',Y.last||'—')}${row('Pendientes por enviar',pend)}${row('Registros en este equipo',S.ops.length)}
+  return `<span id="syncCard"></span>`
+   +(conn?`<div class="card rows"><h3>Sincronización</h3>${row('Sincronización',st)}${row('Cuenta',esc(SC.email))}${row('Última vez',Y.last||'—')}${row('Pendientes por enviar',pend)}${row('Registros en este equipo',S.ops.length)}
      <div class="actions"><button class="btn primary" data-act="syNow">Sincronizar ahora</button><button class="btn danger" data-act="syOff">Desconectar</button></div></div>`
     :`<div class="note">La sincronización es opcional. Mientras no la conectes, todo queda guardado solo en este ${LOCAL?'equipo':'celular'}.</div>`)
    +(conn&&Y.msg&&Y.status!=='idle'?`<div class="alert">${esc(Y.msg)}</div>`:'')
    +(conn?`<details class="card"><summary>Cambiar de cuenta o proyecto</summary>${form}</details>`:`<div class="card"><h3>Conectar con la nube</h3><div class="grid" style="gap:12px">${form}</div></div>`)
    +`<div class="note">Cada venta, carga de stock y ajuste se envía como un registro propio, así el stock no se pisa si vendes desde la PC y el celular a la vez. En precios, costos y dólar gana el último cambio. La contraseña no se guarda: solo queda la sesión en este ${LOCAL?'equipo':'celular'}.</div>`;
 }
+const vSync=()=>head('Sincronización')+syncCards();
 
 /* ---------------- ayudas de interfaz ---------------- */
 function toast(t){const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>{e.hidden=true},3200)}
@@ -662,7 +722,7 @@ function vHome(){
    <div class="card"><h3>Stock bajo</h3><div class="big-n ${low.length?'neg':''}">${low.length} <span style="font-size:15px;font-weight:500" class="muted">producto${low.length===1?'':'s'}</span></div>
    ${low.length?`<div class="small muted">${low.map(p=>esc(p.name)).join(', ')}</div>`:`<div class="small muted">Aviso cuando quedan ${S.lowStock} o menos</div>`}</div></div>
    <button class="btn primary big" data-go="venta">+ REGISTRAR VENTA</button>
-   <div class="grid nav">${[['productos','PRODUCTOS'],['clientes','CLIENTES'],['servicios','SERVICIOS'],['reportes','REPORTES'],['gastos','GASTOS'],['respaldos','RESPALDOS'],['papelera','PAPELERA'],['sync','SINCRONIZACIÓN'],['config','CONFIGURACIÓN']].map(b=>`<button class="btn" data-go="${b[0]}">${b[1]}</button>`).join('')}</div>
+   <div class="grid nav">${[['productos','PRODUCTOS'],['clientes','CLIENTES'],['servicios','SERVICIOS'],['reportes','REPORTES'],['gastos','GASTOS'],['respaldos','RESPALDOS'],['papelera','PAPELERA'],['config','CONFIGURACIÓN']].map(b=>`<button class="btn" data-go="${b[0]}">${b[1]}</button>`).join('')}</div>
    <h3 style="margin:22px 0 10px;font-size:17px">Ventas de ${mlabel(m)}</h3>`
    +table([['Fecha'],['Detalle'],['Cliente'],['Total',1],['Ganancia',1],['']],rows,`Todavía no hay ventas en ${mlabel(m)}. Registra la primera con el botón azul.`);
 }
@@ -1068,7 +1128,7 @@ function exportar(formato){
 
 /* ---------------- RESPALDOS ---------------- */
 function vRespaldosPC(){
-  const rows=S.log.slice(0,300).map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td></tr>`);
+  const rows=S.log.slice(0,300).map(l=>`<tr class="${l.x?'und':''}"><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td></tr>`);
   return head('Respaldos e historial')+`<div class="grid two"><div class="card rows"><h3>Copias de seguridad</h3>
    ${row('Carpeta de copias','<span id="bk_dir" style="word-break:break-all">…</span>')}
    ${row('Copia automática','<label><input type="checkbox" id="bk_auto"> una vez al día</label>')}
@@ -1079,7 +1139,7 @@ function vRespaldosPC(){
 }
 function vRespaldos(){
   if(LOCAL)return vRespaldosPC();
-  const rows=S.log.slice(0,300).map(l=>`<tr><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td></tr>`);
+  const rows=S.log.slice(0,300).map(l=>`<tr class="${l.x?'und':''}"><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td></tr>`);
   return head('Historial')+`<div class="note">Las copias de seguridad en archivo se hacen en la computadora. En este celular los datos quedan guardados en el equipo y, si conectaste la sincronización, también en la nube.</div>
    <h3 style="margin:18px 0 10px;font-size:17px">Historial de modificaciones</h3>`+table([['Fecha y hora'],['Tipo'],['Detalle']],rows,'Todavía no hay modificaciones registradas.');
 }
@@ -1105,7 +1165,7 @@ function vConfig(){
   return head('Configuración')+`<div class="card rows">${row('Negocio','IBD-TECH')}${row('Moneda de venta','Guaraníes (G.)')}${row('Contraseña al iniciar','No se pide')}${row('Funciona sin Internet','Sí')}
    ${row('Avisar stock bajo desde (unidades)',`<input class="num" style="width:90px" data-cfg="low" inputmode="numeric" value="${S.lowStock}">`)}
    ${LOCAL?row('Datos guardados en',`<span style="word-break:break-all">${esc(r.datos||'')}</span> <button class="btn sm" data-open="datos">Abrir</button>`):''}
-   ${LOCAL?row('Reportes exportados en',`<span style="word-break:break-all">${esc(r.reportes||'')}</span> <button class="btn sm" data-open="reportes">Abrir</button>`):''}</div>`+vPapeleraCard()+vReinicio();
+   ${LOCAL?row('Reportes exportados en',`<span style="word-break:break-all">${esc(r.reportes||'')}</span> <button class="btn sm" data-open="reportes">Abrir</button>`):''}</div>`+syncCards()+vPapeleraCard()+vReinicio();
 }
 const IC={
  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
@@ -1113,7 +1173,7 @@ const IC={
  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
  more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>'};
 function vMas(){
-  const it=[['clientes','Clientes','Historial de compras'],['servicios','Servicios','Instalación, transporte…'],['gastos','Gastos de compras','Lotes y proveedores'],['reportes','Reportes','Ventas y ganancia'],['respaldos',LOCAL?'Respaldos e historial':'Historial',LOCAL?'Copias de seguridad':'Cambios registrados'],['papelera','Papelera','Recuperar lo borrado'],['sync','Sincronización','Celular y computadora'],['config','Configuración','Stock bajo, reinicio y rutas']];
+  const it=[['clientes','Clientes','Historial de compras'],['servicios','Servicios','Instalación, transporte…'],['gastos','Gastos de compras','Lotes y proveedores'],['reportes','Reportes','Ventas y ganancia'],['respaldos',LOCAL?'Respaldos e historial':'Historial',LOCAL?'Copias de seguridad':'Cambios registrados'],['papelera','Papelera','Recuperar lo borrado'],['config','Configuración','Sincronización, stock bajo, reinicio y rutas']];
   return '<div class="vh"><h2>Más</h2></div><div class="list">'+it.map(i=>`<button class="item" data-go="${i[0]}"><div class="grow"><b>${i[1]}</b><span class="small muted">${i[2]}</span></div><span class="muted">›</span></button>`).join('')+'</div>';
 }
 const TABV={home:'home',productos:'productos',venta:'venta'};
@@ -1131,14 +1191,16 @@ function render(top){
   $('#mes').innerHTML=Object.keys(S.months).sort().reverse().map(k=>`<option value="${k}"${k===S.month?' selected':''}>${mlabel(k)}</option>`).join('')+'<option value="__add">+ Agregar mes…</option>';
   $('#view').innerHTML=VIEWS[S.view]();
   if(BIND[S.view])BIND[S.view]();
-  updBadge();renderTabs();
+  updBadge();renderTabs();updateUR();
   persist();if(top)window.scrollTo(0,0);
 }
-function go(v){S.view=v;if(v==='venta')resetRv();if(v==='productos')S.draft=null;render(true)}
+function go(v){if(v==='sync'){S.view='config';render(true);const c=$('#syncCard');if(c)c.scrollIntoView({block:'start'});return}
+  S.view=v;if(v==='venta')resetRv();if(v==='productos')S.draft=null;render(true)}
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const D=t.dataset;
+  if(D.ur){doUR(D.ur);return}
   if(D.go){go(D.go);return}
   if(D.pick){startDraft(+D.pick);render();return}
   if(D.anular){anular(+D.anular);return}
@@ -1238,7 +1300,13 @@ document.addEventListener('change',e=>{
 });
 document.addEventListener('focusout',e=>{if(Y.dirty){Y.dirty=false;setTimeout(()=>{if(!typing())render()},0)}const t=e.target;if(t.classList&&t.classList.contains('money')&&t.value.trim()!=='')t.value=nf(pMoney(t.value))});
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal()});
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();
+  if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=String(e.key).toLowerCase();
+  const kind=(k==='z'&&!e.shiftKey)?'undo':(k==='y'||(k==='z'&&e.shiftKey))?'redo':null;if(!kind)return;
+  const t=e.target,tag=t&&t.tagName;if(tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
+  if(tag==='INPUT'&&!/^(checkbox|radio|button|submit)$/.test(t.type))return;
+  if(!S.loaded||!$('#modal').hidden||!$('#upd').hidden&&$('#upd').classList.contains('must'))return;
+  e.preventDefault();doUR(kind)});
 
 /* ---------------- aviso de actualización ---------------- */
 const UPD_URL=LOCAL?'https://ibdtech-py.github.io/version.json':'version.json';
@@ -1278,7 +1346,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();els
 window.addEventListener('online',()=>{trigSync(0);checkUpd()});
 window.addEventListener('offline',()=>{Y.status='offline';updBadge()});
 if(!LOCAL){
-  $('#sub').textContent='Funciona sin Internet · datos guardados en este celular';
   const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);
   const a=document.createElement('link');a.rel='apple-touch-icon';a.href='icon-192.png';document.head.appendChild(a);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});

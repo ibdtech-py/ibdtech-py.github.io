@@ -1,9 +1,9 @@
 {
-  "fecha": "2026-12-16",
-  "obligatoria": false,
-  "novedades": [
-    "Aviso automático cuando hay una versión nueva del programa",
-    "Editar compras, eliminar datos, papelera de reciclaje y reinicio por período",
-    "Compras por lote con costo y ganancia por compra"
-  ]
+ "fecha": "2026-12-17",
+ "obligatoria": false,
+ "novedades": [
+  "Deshacer y Rehacer: botones arriba y atajos Ctrl+Z / Ctrl+Y",
+  "Sincronización ahora está dentro de Configuración",
+  "Datos de contacto y versión debajo del título"
+ ]
 }

@@ -141,6 +141,18 @@ NOVEDADES DE LA VERSION 1.2 (compras por lote)
   (arrastrala de nuevo en la misma pagina de tu sitio, en Deploys).
 
 =====================================================================
+NOVEDADES DE LA VERSION 1.4
+----------------------------
+* DESHACER y REHACER: dos botones arriba (flechas) y los atajos Ctrl+Z (deshacer)
+  y Ctrl+Y (rehacer). Sirven para ventas, anulaciones, compras, ediciones, borrados,
+  ajustes de stock, clientes, gastos y servicios. Si estas escribiendo en un cuadro
+  de texto, Ctrl+Z solo deshace el texto. Lo deshecho queda anotado en el Historial
+  y tambien se sincroniza con el celular. Cada equipo deshace solo lo suyo; si otro
+  equipo cambio esos datos despues, el programa avisa y no deshace.
+* SINCRONIZACION ahora esta dentro de CONFIGURACION. Arriba queda el indicador de
+  estado; al tocarlo te lleva a esa seccion.
+* Debajo del titulo aparecen los datos de contacto y la version del programa.
+
 NOVEDADES DE LA VERSION 1.3 (borrar, editar y papelera)
 =====================================================================
 - EDITAR COMPRAS: en PRODUCTOS, cada compra tiene un boton "Editar"
