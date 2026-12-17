@@ -151,7 +151,7 @@ NOVEDADES DE LA VERSION 1.4
   equipo cambio esos datos despues, el programa avisa y no deshace.
 * SINCRONIZACION ahora esta dentro de CONFIGURACION. Arriba queda el indicador de
   estado; al tocarlo te lleva a esa seccion.
-* Debajo del titulo aparecen los datos de contacto y la version del programa.
+* Al pie de la pantalla aparecen los datos de contacto y la version del programa.
 
 NOVEDADES DE LA VERSION 1.3 (borrar, editar y papelera)
 =====================================================================

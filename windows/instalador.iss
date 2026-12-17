@@ -2,7 +2,7 @@
 [Setup]
 AppId={{B7C0D1E2-4F5A-4A6B-9C3D-1BD7EC400001}
 AppName=IBD-TECH Gestión de Ventas
-AppVersion=1.4.0
+AppVersion=1.4.1
 AppPublisher=IBD-TECH
 DefaultDirName={autopf}\IBD-TECH
 DefaultGroupName=IBD-TECH

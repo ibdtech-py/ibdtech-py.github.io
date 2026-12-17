@@ -2,8 +2,7 @@
  "fecha": "2026-12-17",
  "obligatoria": false,
  "novedades": [
-  "Deshacer y Rehacer: botones arriba y atajos Ctrl+Z / Ctrl+Y",
-  "Sincronización ahora está dentro de Configuración",
-  "Datos de contacto y versión debajo del título"
+  "Los datos de contacto y la versión pasan al pie de la pantalla",
+  "El encabezado vuelve a como estaba"
  ]
 }

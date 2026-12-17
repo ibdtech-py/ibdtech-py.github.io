@@ -134,9 +134,9 @@ details.card .fld{margin-top:12px}
   #toast{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:520px){.big-n{font-size:25px}.top h1{font-size:17px}input.num{width:130px}}
-  .tt{display:flex;flex-direction:column;align-items:flex-start}
-  .cred{align-self:stretch;display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:4px;color:var(--muted);font-size:12.5px;line-height:1.45}
+  .cred{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:4px;color:var(--muted);font-size:12.5px;line-height:1.45}
   .cred b{color:var(--fg);font-weight:600}
+  footer.foot{margin:30px 0 8px;font-size:12.5px;line-height:1.45;color:var(--muted)}
   .tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
   .tools .btn{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .tools .ic{font-size:16px;line-height:1}
@@ -150,8 +150,7 @@ details.card .fld{margin-top:12px}
 <div class="wrap">
   <header class="top">
     <div class="logo" aria-hidden="true">IBD</div>
-    <div class="tt"><h1>IBD-TECH Gestión de Ventas</h1>
-      <div class="cred"><b>Creado por Ivan Baez</b><span>San Lorenzo - Paraguay</span><span>Tel: +595972250873</span><span>Versión @@VERSION@@</span></div></div>
+    <div><h1>IBD-TECH Gestión de Ventas</h1><div class="sub" id="sub">Funciona sin Internet · tus datos se guardan en esta computadora</div></div>
     <span class="estado" id="estado"></span>
     <div class="tools">
       <button class="btn sm" id="b_undo" data-ur="undo" disabled aria-label="Deshacer"><span class="ic" aria-hidden="true">↶</span><span class="lbl">Deshacer</span></button>
@@ -162,7 +161,7 @@ details.card .fld{margin-top:12px}
   <div class="monthbar"><label for="mes">Mes activo</label><select id="mes"></select>
     <span class="muted small">Cada mes guarda sus propios precios, costos y dólar.</span></div>
   <main id="view"></main>
-  <footer>IBD-TECH Gestión de Ventas · versión @@VERSION@@</footer>
+  <footer class="cred foot"><b>Creado por Ivan Baez</b><span>San Lorenzo - Paraguay</span><span>Tel: +595972250873</span><span>Versión @@VERSION@@</span></footer>
 </div>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><div id="mb"></div><div id="ma"></div></div></div>
 <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
@@ -1346,6 +1345,7 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();els
 window.addEventListener('online',()=>{trigSync(0);checkUpd()});
 window.addEventListener('offline',()=>{Y.status='offline';updBadge()});
 if(!LOCAL){
+  $('#sub').textContent='Funciona sin Internet · datos guardados en este celular';
   const l=document.createElement('link');l.rel='manifest';l.href='manifest.webmanifest';document.head.appendChild(l);
   const a=document.createElement('link');a.rel='apple-touch-icon';a.href='icon-192.png';document.head.appendChild(a);
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
