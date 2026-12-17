@@ -1,0 +1,62 @@
+GUIA PARA ACTIVAR USUARIOS Y CONTRASENAS (version 1.5)
+==========================================================
+Se hace UNA sola vez, en el panel de Supabase. Tarda unos 10 minutos.
+Nunca me pases tu contrasena ni la llave "secreta" (service_role): no hace falta y no debe salir de Supabase.
+
+PARTE A - PREPARAR SUPABASE
+---------------------------
+PASO 1. Entra a https://supabase.com , abre tu proyecto (el mismo que ya usas para sincronizar).
+
+PASO 2. Crear la lista de usuarios y los permisos
+  a) Menu de la izquierda: "SQL Editor" -> "New query".
+  b) Abre el archivo  usuarios_supabase.sql  (viene en la carpeta del programa y en GitHub), copia TODO su contenido y pegalo.
+  c) Busca el texto  PON_AQUI_TU_CORREO  y cambialo por el correo con el que entras a la sincronizacion.
+     Deja las comillas simples. Debe quedar asi:  where email = 'tucorreo@gmail.com'
+  d) Toca "Run".
+  e) Abajo debe aparecer UNA fila:  ivan | Ivan Baez | admin | true
+     Si no aparece nada, el correo esta mal escrito: corrigelo y vuelve a tocar Run.
+
+PASO 3. Crear la funcion que crea usuarios
+  a) Menu de la izquierda: "Edge Functions" -> "Deploy a new function" -> "Via Editor".
+  b) Nombre de la funcion: exactamente   usuarios   (en minusculas).
+  c) Borra el codigo de ejemplo, abre el archivo  funcion_usuarios.ts , copia TODO y pegalo.
+  d) Toca "Deploy function". Deja activada la opcion "Verify JWT" (viene activada).
+
+PASO 4. Que nadie se pueda registrar solo
+  a) Menu de la izquierda: "Authentication" -> "Sign In / Providers" (o "Providers") -> "Email".
+  b) Desactiva "Allow new users to sign up" (permitir nuevos registros) y guarda.
+  Asi solo existen las cuentas que tu crees desde el programa.
+
+PARTE B - PROBAR
+----------------
+PASO 5. Actualiza el programa (web: tocar "Actualizar ahora"; Windows: instalar el nuevo instalador).
+PASO 6. En la web o el celular: https://ibdtech-py.github.io
+  - Primera vez en ese equipo: escribe tambien la "Direccion del proyecto" (https://xxxxxx.supabase.co)
+    y la "Clave publica" (la que empieza con sb_publishable_...). Estan en Supabase > Settings > API.
+  - Usuario: escribe TU CORREO (el de Supabase). Contrasena: la de siempre.
+  - A partir de aqui el programa te reconoce como  ivan - Administrador.
+PASO 7. Entra a USUARIOS -> "+ NUEVO USUARIO": escribe usuario (sin tildes ni espacios), nombre, permiso
+  (Vendedor o Administrador) y una contrasena de al menos 6 caracteres.
+PASO 8. Toca "Copiar enlace de acceso" y mandalo (por WhatsApp, por ejemplo) a la persona, junto con su
+  usuario y contrasena. Ella abre el enlace, escribe usuario y contrasena, y ya esta. El enlace solo trae
+  la direccion del proyecto y la clave publica; no trae contrasenas.
+
+PARTE C - WINDOWS
+-----------------
+El programa de Windows sigue abriendo SIN contrasena. Para que se sincronice y para administrar usuarios:
+Configuracion > Sincronizacion > conecta con la cuenta del ADMINISTRADOR (tu correo y tu contrasena).
+
+QUE PUEDE HACER CADA PERMISO
+----------------------------
+Vendedor:      vender, anular ventas, cargar compras, ajustar stock, ver productos/clientes/reportes.
+Administrador: todo lo anterior + editar o eliminar datos, papelera, reiniciar datos y manejar usuarios.
+Esto lo controla Supabase: aunque alguien manipule el programa en su celular, el servidor lo rechaza.
+
+SI ALGO FALLA
+-------------
+- "Tu usuario todavia no esta configurado": falta el PASO 2 o el correo estaba mal escrito.
+- "Falta crear la funcion usuarios": falta el PASO 3 (el nombre debe ser exactamente  usuarios ).
+- "No se pudo crear la cuenta ... email": copia el mensaje completo y mandamelo.
+- Se desactiva un usuario: ya no puede ingresar ni ver datos; sus ventas quedan en el historial.
+- Olvido de contrasena: el administrador la cambia en USUARIOS > "Cambiar contrasena".
+- Olvido de TU contrasena de administrador: Supabase > Authentication > Users > tu usuario > Send password recovery.

@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape as xml_escape
 
 APP = 'IBD-TECH'
-VERSION = '1.4.1'
+VERSION = '1.5.0'
 PUERTO = int(os.environ.get('IBD_PORT', '8765'))
 SIN_VENTANA = bool(os.environ.get('IBD_NO_BROWSER'))
 TOKEN = secrets.token_urlsafe(24)

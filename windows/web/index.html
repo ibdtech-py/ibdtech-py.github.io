@@ -142,6 +142,17 @@ details.card .fld{margin-top:12px}
   .tools .ic{font-size:16px;line-height:1}
   .btn[disabled]{opacity:.45;cursor:not-allowed}
   tr.und td{text-decoration:line-through;opacity:.55}
+  .tag.ok{border-color:rgba(56,211,159,.5);color:var(--good)}
+  .who{display:flex;align-items:center;gap:8px;font-size:13px;margin-left:auto}.who b{color:var(--fg)}
+  #login{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--bg);z-index:60;padding:16px;overflow:auto}
+  #login[hidden]{display:none!important}
+  .lcard{width:100%;max-width:380px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:26px 22px}
+  .lcard .logo{margin:0 auto 12px}.lcard h1{font-size:20px;text-align:center;margin:0 0 4px}.lcard .sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:18px}
+  .lcard .err{color:var(--bad);font-size:13px;min-height:20px;margin:8px 0}
+  .lcard details{margin-top:14px;font-size:13px;color:var(--muted)}
+  .chk{display:flex;align-items:center;gap:7px;cursor:pointer;margin-top:8px}.chk input{width:auto;accent-color:var(--accent)}
+  body.locked .wrap,body.locked #tabs,body.locked #modal,body.locked #upd:not(.must){display:none!important}
+  body.vend [data-editlot],body.vend [data-dellot],body.vend [data-delsale],body.vend [data-act="delprod"],body.vend [data-delcli],body.vend [data-delsv],body.vend [data-delg],body.vend [data-go="usuarios"],body.vend [data-go="papelera"],body.vend .admin-only{display:none!important}
   @media (max-width:520px){.tools .lbl{display:none}.tools .btn{padding:7px 10px}}
 </style>
 </head>
@@ -159,10 +170,12 @@ details.card .fld{margin-top:12px}
     <button class="badge" id="badge" data-go="sync" aria-label="Estado de la sincronización"></button>
   </header>
   <div class="monthbar"><label for="mes">Mes activo</label><select id="mes"></select>
-    <span class="muted small">Cada mes guarda sus propios precios, costos y dólar.</span></div>
+    <span class="muted small">Cada mes guarda sus propios precios, costos y dólar.</span>
+    <div class="who" id="who" hidden><span id="whoTxt"></span><button class="btn sm ghost" data-act="logout">Salir</button></div></div>
   <main id="view"></main>
   <footer class="cred foot"><b>Creado por Ivan Baez</b><span>San Lorenzo - Paraguay</span><span>Tel: +595972250873</span><span>Versión @@VERSION@@</span></footer>
 </div>
+<div id="login" hidden></div>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><div id="mb"></div><div id="ma"></div></div></div>
 <nav class="tabs" id="tabs" aria-label="Secciones"></nav>
 <div id="toast" hidden></div>
@@ -247,7 +260,7 @@ function rebuild(){
   // deshacer/rehacer: un grupo de operaciones deshecho se salta (pero su renglón queda en el historial)
   const canc=new Set();S.ops.forEach(o=>{if(o.type==='undo')canc.add(o.p.g);else if(o.type==='redo')canc.delete(o.p.g)});S.canc=canc;
   S.ops.forEach(o=>{
-    if(o.g&&canc.has(o.g)){(o.log||[]).forEach(l=>S.log.unshift({t:o.at,m:o.m,tipo:l[0]+' (deshecho)',det:l[1],x:1}));return}
+    if(o.g&&canc.has(o.g)){(o.log||[]).forEach(l=>S.log.unshift({t:o.at,m:o.m,tipo:l[0]+' (deshecho)',det:l[1],x:1,u:o.u||''}));return}
     try{applyOp(o)}catch(e){console.warn('operación omitida',o.id,e)}});
   if(S.log.length>5000)S.log.length=5000;
   ensureMonth(curMonth());
@@ -259,6 +272,7 @@ function emit(type,p,logs){
   const ts=Math.max(Date.now(),lastTs+1);lastTs=ts;
   const id=ts.toString(36)+'-'+S.dev+'-'+rid().slice(0,4);
   const o={id,dev:S.dev,ts,type,p,at:stamp(),m:S.month,log:logs||null,s:0};
+  if(ME)o.u=ME.u;                                           // quién lo hizo (web y celular)
   if(!NOUND.includes(type)){if(!curG){curG=id;setTimeout(()=>{curG=null},0)}o.g=curG}   // todo lo que sale de una misma acción comparte grupo
   S.ops.push(o);
   rebuild();trigSync();return id;
@@ -277,7 +291,7 @@ function urInfo(){
     info[g].label=l.length?(l[0][0]+': '+l[0][1]).slice(0,70)+(n>1?' (+'+(n-1)+' más)':''):'Cambio'});
   return {st,info};
 }
-function myKey(){return S.dev}
+function myKey(){return ME?ME.u:S.dev}
 function urNext(kind){
   const {st,info}=urInfo(),s=st[myKey()],list=s&&(kind==='undo'?s.u:s.r);
   if(!list||!list.length)return null;
@@ -520,7 +534,7 @@ function applyOp(o){
   case 'trash.purge':S.trash=S.trash.filter(x=>x.id!==p.id);break;
   case 'trash.empty':S.trash=[];break;
   }
-  (o.log||[]).forEach(l=>S.log.unshift({t:o.at,m:o.m,tipo:l[0],det:l[1]}));
+  (o.log||[]).forEach(l=>S.log.unshift({t:o.at,m:o.m,tipo:l[0],det:l[1],u:o.u||''}));
 }
 
 /* ---------------- datos ---------------- */
@@ -559,7 +573,11 @@ function startDraft(pid,reset){
 // Cada equipo guarda todo localmente y, si hay cuenta en la nube, intercambia solo los registros nuevos.
 const hhmm=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
 const typing=()=>{const a=document.activeElement;return !!a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)};
-let SC=null;                                   // {url,key,email,access,refresh,exp}
+let SC=null;                                   // {url,key,email,access,refresh,exp,me}
+const AUTH=!LOCAL;                             // web y celular piden usuario y contraseña; el programa de Windows no
+let ME=null,CONN=null;                         // ME={id,u,n,r}: la persona que ingresó
+const DOM_MAIL='ibdtech-py.github.io';         // los usuarios se guardan como usuario@dominio (debe coincidir con la función)
+const esAdmin=()=>LOCAL||(!!ME&&ME.r==='admin');
 const Y={status:'off',last:'',msg:'',busy:false,again:false,dirty:false};
 function scLoad(){
   if(LOCAL)return api('sync/get').then(r=>r.cfg||null).catch(()=>null);
@@ -584,7 +602,7 @@ async function sb(path,opt){
   if(r.status===401){await refreshTok();r=await go()}
   if(!r.ok){
     if(r.status===401)throw authErr('La sesión no es válida. Vuelve a iniciar sesión.');
-    if(r.status===404)throw new Error('No encuentro la tabla «ops». Falta ejecutar el script SQL en Supabase.');
+    if(r.status===404)throw new Error(String(path).includes('/perfiles')?'Falta activar usuarios en Supabase (ejecutar usuarios_supabase.sql, paso 2 de la guía).':'No encuentro la tabla «ops». Falta ejecutar el script SQL en Supabase.');
     throw new Error('El servicio respondió con el error '+r.status+'.');
   }
   return r;
@@ -623,6 +641,7 @@ async function runSync(){
   try{await pushOps();got=await pullOps();await pushOps();Y.status='idle';Y.last=hhmm();Y.msg=''}
   catch(e){Y.msg=(e&&e.message)||String(e);Y.status=(e&&e.code==='auth')?'noauth':(e instanceof TypeError?'offline':'error')}
   Y.busy=false;
+  if(AUTH&&Y.status==='noauth'&&navigator.onLine){forzarLogin();return}
   if(got){rebuild();if(typing()||!$('#modal').hidden)Y.dirty=true;else render()}
   else{updBadge();if((S.view==='sync'||S.view==='config')&&!typing()&&$('#modal').hidden)render()}
   persist();
@@ -654,6 +673,161 @@ async function syConnect(){
     await scSave();Y.status='idle';Y.msg='';render();trigSync(0);toast('Conectado. Sincronizando…');
   }catch(e){toast(e instanceof TypeError?'No se pudo conectar. Revisa la dirección y tu Internet.':'No se pudo iniciar sesión: '+e.message)}
 }
+
+/* ---------------- ingreso con usuario y contraseña (web y celular) ---------------- */
+const b64u={enc:o=>btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''),
+  dec:t=>JSON.parse(decodeURIComponent(escape(atob(t.replace(/-/g,'+').replace(/_/g,'/')))))};
+function connLoad(){try{return JSON.parse(localStorage.getItem('ibd_conn')||'null')}catch(e){return null}}
+function connSave(c){try{if(c)localStorage.setItem('ibd_conn',JSON.stringify(c));else localStorage.removeItem('ibd_conn')}catch(e){}}
+function initAuth(){
+  if(!AUTH)return;
+  CONN=connLoad();
+  const m=/[#&]c=([A-Za-z0-9_-]+)/.exec(location.hash||'');
+  if(m){try{const j=b64u.dec(m[1]);if(/^https?:\/\//.test(j.u)&&j.k){CONN={url:j.u.replace(/\/+$/,''),key:j.k};connSave(CONN)}}catch(e){}
+    try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}}
+  if(SC&&!CONN&&SC.url){CONN={url:SC.url,key:SC.key};connSave(CONN)}
+  if(SC&&SC.me)ME=SC.me;else SC=null;
+}
+const mailDe=u=>{u=String(u||'').trim().toLowerCase();return u.includes('@')?u:u+'@'+DOM_MAIL};
+function showLogin(msg){
+  const box=$('#login');document.body.classList.add('locked');box.hidden=false;
+  const prev={u:($('#lg_u')||{}).value||'',url:($('#lg_url')||{}).value||'',key:($('#lg_key')||{}).value||''};
+  box.innerHTML=`<div class="lcard"><div class="logo" aria-hidden="true">IBD</div><h1>IBD-TECH</h1><div class="sub">Ingresa con tu usuario y contraseña</div>
+   <label class="fld"><span>Usuario</span><input id="lg_u" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="por ejemplo: maria" value="${esc(prev.u)}"></label>
+   <label class="fld" style="margin-top:10px"><span>Contraseña</span><input id="lg_p" type="password" autocomplete="current-password"></label>
+   <label class="chk"><input type="checkbox" id="lg_show"> Mostrar contraseña</label>
+   ${CONN?'':`<div class="note" style="margin-top:12px">Primera vez en este equipo. Pide al administrador su <b>enlace de acceso</b>, o escribe estos dos datos:</div>
+   <label class="fld"><span>Dirección del proyecto</span><input id="lg_url" placeholder="https://xxxxxxxx.supabase.co" autocomplete="off" value="${esc(prev.url)}"></label>
+   <label class="fld" style="margin-top:10px"><span>Clave pública (anon o publishable)</span><input id="lg_key" autocomplete="off" value="${esc(prev.key)}"></label>`}
+   <div class="err" id="lg_e" role="alert">${esc(msg||'')}</div>
+   <button class="btn primary" id="lg_go" data-act="login" style="width:100%">INGRESAR</button></div>`;
+  const f=$('#lg_u');if(f&&!f.value)f.focus();else{const p=$('#lg_p');if(p)p.focus()}
+}
+function hideLogin(){$('#login').hidden=true;document.body.classList.remove('locked')}
+async function doLogin(){
+  const e=$('#lg_e'),u=$('#lg_u').value.trim(),pw=$('#lg_p').value;
+  if(!CONN){const url=($('#lg_url').value||'').trim().replace(/\/+$/,''),key=($('#lg_key').value||'').trim();
+    if(!/^https?:\/\//.test(url)||!key){e.textContent='Completa la dirección y la clave pública del proyecto.';return}
+    CONN={url,key}}
+  if(!u||!pw){e.textContent='Escribe tu usuario y tu contraseña.';return}
+  e.textContent='Ingresando…';$('#lg_go').disabled=true;
+  try{
+    const email=mailDe(u);
+    const r=await fetch(CONN.url+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:CONN.key,'Content-Type':'application/json'},body:JSON.stringify({email,password:pw})});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok){const m=String(j.error_description||j.msg||j.message||'');
+      throw new Error(/banned/i.test(m+(j.error||''))?'Tu usuario está desactivado. Habla con el administrador.':/invalid login|invalid_grant/i.test(m+(j.error||''))?'Usuario o contraseña incorrectos.':(m||('Error '+r.status)))}
+    const pr=await fetch(CONN.url+'/rest/v1/perfiles?select=*&user_id=eq.'+encodeURIComponent(j.user.id),{headers:{apikey:CONN.key,Authorization:'Bearer '+j.access_token}});
+    const pl=pr.ok?await pr.json().catch(()=>[]):[];
+    const sinTabla=!pr.ok&&pr.status===404;      // el proyecto todavía no tiene los usuarios activados: se entra como antes
+    if(!sinTabla){
+      if(!pr.ok||!pl[0])throw new Error('Tu usuario todavía no está configurado en el programa. Habla con el administrador.');
+      if(!pl[0].activo)throw new Error('Tu usuario está desactivado. Habla con el administrador.');
+    }
+    connSave(CONN);
+    const me=sinTabla?{id:j.user.id,u:'admin',n:email,r:'admin',legacy:true}:{id:pl[0].user_id,u:pl[0].usuario,n:pl[0].nombre,r:pl[0].rol};
+    SC={url:CONN.url,key:CONN.key,email,access:j.access_token,refresh:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000,me};
+    ME=SC.me;await scSave();Y.status='idle';Y.msg='';hideLogin();S.view='home';render(true);trigSync(0);
+  }catch(x){
+    if(!(x instanceof Error)||x instanceof TypeError){CONN=connLoad();e.textContent='No se pudo conectar. Revisa tu Internet y los datos del proyecto.'}
+    else{if(!connLoad())CONN=null;e.textContent=x.message}
+    const b=$('#lg_go');if(b)b.disabled=false}
+}
+async function wipeLocal(){
+  try{await idbPut('datos','')}catch(e){}
+  S.ops=[];S.cursor=0;S.alias={};lastSaved=null;rebuild();S.draft=null;S.pid=null;S.rv=null
+}
+function pasarAlLogin(msg,borrar){
+  const hacer=async()=>{if(borrar)await wipeLocal();SC=null;ME=null;await scSave();Y.status='off';Y.msg='';S.view='home';render(true);showLogin(msg)};
+  return hacer();
+}
+async function doLogout(){
+  if(ME&&SC&&SC.refresh&&navigator.onLine){try{await runSync()}catch(e){}}
+  const pend=S.ops.filter(o=>!o.s).length;
+  const salir=()=>{pasarAlLogin('',true)};
+  if(pend>0){modal('¿Salir sin enviar los cambios?',`<p style="margin-top:0">Hay <b>${pend}</b> cambio${pend===1?'':'s'} que todavía no se ${pend===1?'envió':'enviaron'} a la nube. Si sales ahora se perderán.</p><p>Conéctate a Internet y espera a que diga «Sincronizado».</p>`,
+    [{label:'Cancelar',cls:'ghost'},{label:'Salir de todos modos',cls:'danger',fn:()=>{salir()}}]);return}
+  salir();
+}
+async function verPerfil(){      // comprueba que el usuario siga activo y con el mismo permiso
+  if(!AUTH||!ME||!SC||!SC.refresh||!navigator.onLine)return;
+  try{
+    const r=await sb('/rest/v1/perfiles?select=*&user_id=eq.'+encodeURIComponent(ME.id));
+    const p=(await r.json())[0];
+    if(ME.legacy&&!p)return;
+    if(!p||!p.activo){await pasarAlLogin('Tu usuario fue desactivado. Habla con el administrador.',true);return}
+    if(p.rol!==ME.r||p.nombre!==ME.n||p.usuario!==ME.u){ME={id:p.user_id,u:p.usuario,n:p.nombre,r:p.rol};SC.me=ME;await scSave();render()}
+  }catch(e){if(e&&e.code==='auth')forzarLogin()}
+}
+function forzarLogin(){      // la sesión venció: se pide ingresar de nuevo, sin borrar lo que haya sin enviar
+  if(!AUTH||!ME)return;
+  ME=null;if(SC){SC.refresh=null;SC.access=null;SC.me=null}scSave();SC=null;Y.status='off';render(true);showLogin('Tu sesión venció. Ingresa de nuevo.')
+}
+/* ---------------- pantalla Usuarios (solo administrador) ---------------- */
+const US={list:null,msg:'',busy:false};
+const ROL={admin:'Administrador',vendedor:'Vendedor'};
+async function tokOk(){if(SC.exp&&Date.now()>SC.exp-60000)await refreshTok()}
+async function llamarUsuarios(body){
+  if(!SC||!SC.refresh)throw new Error('Primero conecta la sincronización con la cuenta del administrador (Configuración).');
+  await tokOk();
+  const r=await fetch(SC.url+'/functions/v1/usuarios',{method:'POST',headers:{apikey:SC.key,Authorization:'Bearer '+SC.access,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json().catch(()=>({}));
+  if(r.status===404&&!j.error)throw new Error('Falta crear la función «usuarios» en Supabase. Mira la guía GUIA_USUARIOS.txt.');
+  if(!r.ok||!j.ok)throw new Error(j.error||j.msg||j.message||('Error '+r.status));
+  return j;
+}
+async function cargarUsuarios(){
+  if(!SC||!SC.refresh){US.list=null;US.msg='Para administrar usuarios, conecta la sincronización con la cuenta del administrador (Configuración).';render();return}
+  try{const r=await sb('/rest/v1/perfiles?select=*&order=creado.asc');US.list=await r.json();US.msg=''}
+  catch(e){US.list=null;US.msg=(e&&e.message)||'No se pudo leer la lista de usuarios.'}
+  if(S.view==='usuarios')render();
+}
+function enlaceAcceso(){
+  const c=CONN||(SC&&{url:SC.url,key:SC.key});if(!c)return '';
+  const base=LOCAL?'https://ibdtech-py.github.io/':(location.origin+location.pathname);
+  return base+'#c='+b64u.enc({u:c.url,k:c.key});
+}
+function vUsuarios(){
+  const rows=(US.list||[]).map(x=>{const yo=ME?x.user_id===ME.id:false;
+    return `<tr><td><b>${esc(x.usuario)}</b>${yo?' <span class="muted small">(tú)</span>':''}</td><td>${esc(x.nombre)}</td><td><span class="tag">${ROL[x.rol]||x.rol}</span></td><td>${x.activo?'<span class="tag ok">Activo</span>':'<span class="tag bad">Desactivado</span>'}</td>
+     <td style="white-space:nowrap"><button class="btn sm" data-upass="${x.user_id}">Cambiar contraseña</button> ${yo?'':`<button class="btn sm" data-urol="${x.user_id}">Hacer ${x.rol==='admin'?'vendedor':'administrador'}</button> <button class="btn sm ${x.activo?'danger':''}" data-uact="${x.user_id}">${x.activo?'Desactivar':'Activar'}</button>`}</td></tr>`});
+  const enl=enlaceAcceso();
+  return head('Usuarios')+(US.msg?`<div class="alert warn">${esc(US.msg)}</div>`:'')
+   +`<div class="actions" style="margin:0 0 12px"><button class="btn primary" data-act="nuevoUsuario"${US.list?'':' disabled'}>+ NUEVO USUARIO</button>${enl?'<button class="btn" data-act="copiarEnlace">Copiar enlace de acceso</button>':''}</div>`
+   +(US.list?table([['Usuario'],['Nombre'],['Permiso'],['Estado'],['']],rows,'No hay usuarios.'):'<div class="card muted">'+(US.msg?'':'Cargando…')+'</div>')
+   +`<h3 style="margin:22px 0 10px;font-size:17px">Qué puede hacer cada permiso</h3>`
+   +table([['Acción'],['Vendedor'],['Administrador']],[['Registrar ventas y anular ventas','Sí','Sí'],['Ver productos, stock, clientes y reportes','Sí','Sí'],['Cargar compras y ajustar stock','Sí','Sí'],['Editar o eliminar compras, productos, ventas, clientes, servicios y gastos','No','Sí'],['Papelera y reiniciar datos','No','Sí'],['Crear, desactivar y cambiar contraseñas de usuarios','No','Sí']].map(r=>`<tr><td>${r[0]}</td><td>${r[1]==='Sí'?'<span class="tag ok">Sí</span>':'<span class="tag bad">No</span>'}</td><td><span class="tag ok">Sí</span></td></tr>`),'')
+   +`<div class="note" style="margin-top:14px"><b>Para que alguien entre desde su celular o computadora:</b> mándale el enlace de acceso (botón de arriba) junto con su usuario y contraseña. El enlace solo trae la dirección del proyecto, no contraseñas. Un usuario desactivado ya no puede ingresar, pero sus ventas y cambios siguen en el historial. Las contraseñas las guarda Supabase cifradas: nadie, ni el administrador, puede verlas.</div>`;
+}
+function modalUsuario(){
+  modal('Nuevo usuario','<label class="fld"><span>Usuario (para ingresar)</span><input id="u_u" autocapitalize="none" spellcheck="false" placeholder="por ejemplo: carlos"></label><div class="muted small" style="margin:2px 0 8px">Entre 3 y 20 letras o números, sin espacios ni tildes.</div>'
+   +'<label class="fld"><span>Nombre completo</span><input id="u_n" maxlength="40"></label>'
+   +'<label class="fld"><span>Permiso</span><select id="u_r"><option value="vendedor">Vendedor</option><option value="admin">Administrador</option></select></label>'
+   +'<label class="fld"><span>Contraseña (mínimo 6 caracteres)</span><input id="u_p" type="password" autocomplete="new-password"></label><label class="chk"><input type="checkbox" id="u_show"> Mostrar contraseña</label>',
+   [{label:'Cancelar',cls:'ghost'},{label:'Crear usuario',cls:'primary',fn:()=>{
+     const u=$('#u_u').value.trim().toLowerCase(),n=clean($('#u_n').value),r=$('#u_r').value,p=$('#u_p').value;
+     if(!/^[a-z0-9]{3,20}$/.test(u)){toast('El usuario debe tener entre 3 y 20 letras o números, sin espacios ni tildes');return false}
+     if(!n){toast('Escribe el nombre completo');return false}
+     if(p.length<6){toast('La contraseña debe tener al menos 6 caracteres');return false}
+     toast('Creando usuario…');
+     llamarUsuarios({accion:'crear',usuario:u,nombre:n,rol:r,password:p}).then(()=>{toast('Usuario creado: '+u);cargarUsuarios()}).catch(e=>toast(e.message));
+   }}])
+}
+function accionUsuario(a,id){
+  const x=(US.list||[]).find(v=>v.user_id===id);if(!x)return;
+  const hecho=m=>llamarUsuarios(Object.assign({user_id:id},a)).then(()=>{toast(m);cargarUsuarios()}).catch(e=>toast(e.message));
+  if(a.accion==='password'){
+    modal('Cambiar contraseña',`<p style="margin-top:0">Usuario: <b>${esc(x.usuario)}</b></p><label class="fld"><span>Contraseña nueva (mínimo 6 caracteres)</span><input id="u_p2" type="password" autocomplete="new-password"></label><label class="chk"><input type="checkbox" id="u_show2"> Mostrar contraseña</label>`,
+     [{label:'Cancelar',cls:'ghost'},{label:'Guardar contraseña',cls:'primary',fn:()=>{const p=$('#u_p2').value;if(p.length<6){toast('La contraseña debe tener al menos 6 caracteres');return false}a.password=p;hecho('Contraseña cambiada')}}]);return}
+  if(a.accion==='rol')modal('¿Cambiar permiso?',`<p style="margin-top:0"><b>${esc(x.nombre)}</b> pasa de ${ROL[x.rol]} a <b>${ROL[a.rol]}</b>.</p>`,[{label:'Cancelar',cls:'ghost'},{label:'Sí, cambiar',cls:'primary',fn:()=>{hecho('Permiso cambiado')}}]);
+  if(a.accion==='activo')modal(a.activo?'¿Activar usuario?':'¿Desactivar usuario?',`<p style="margin-top:0"><b>${esc(x.nombre)}</b> ${a.activo?'podrá ingresar otra vez.':'ya no podrá ingresar. Sus ventas y cambios siguen en el historial.'}</p>`,[{label:'Cancelar',cls:'ghost'},{label:a.activo?'Sí, activar':'Sí, desactivar',cls:a.activo?'primary':'danger',fn:()=>{hecho(a.activo?'Usuario activado':'Usuario desactivado')}}]);
+}
+function copiarEnlace(){
+  const t=enlaceAcceso();if(!t)return;
+  const fb=()=>modal('Enlace de acceso',`<p style="margin-top:0">Copia este enlace y envíaselo a la persona:</p><input id="u_link" readonly value="${esc(t)}" style="width:100%">`,[{label:'Cerrar',cls:'primary'}]);
+  try{navigator.clipboard.writeText(t).then(()=>toast('Enlace copiado'),fb)}catch(e){fb()}
+}
+
 function syncCards(){
   const pend=S.ops.filter(o=>!o.s).length,conn=!!(SC&&SC.refresh);
   const st={off:'Apagada',idle:'Al día',syncing:'Sincronizando…',offline:'Sin conexión con el servicio',noauth:'Hay que volver a iniciar sesión',error:'Hubo un error'}[conn?Y.status:'off'];
@@ -663,11 +837,11 @@ function syncCards(){
    <label class="fld"><span>Contraseña</span><input id="sy_pass" type="password" autocomplete="current-password"></label>
    <div class="actions"><button class="btn primary" data-act="syConnect">Conectar</button></div>`;
   return `<span id="syncCard"></span>`
-   +(conn?`<div class="card rows"><h3>Sincronización</h3>${row('Sincronización',st)}${row('Cuenta',esc(SC.email))}${row('Última vez',Y.last||'—')}${row('Pendientes por enviar',pend)}${row('Registros en este equipo',S.ops.length)}
-     <div class="actions"><button class="btn primary" data-act="syNow">Sincronizar ahora</button><button class="btn danger" data-act="syOff">Desconectar</button></div></div>`
+   +(conn?`<div class="card rows"><h3>Sincronización</h3>${row('Sincronización',st)}${row('Cuenta',AUTH&&ME?esc(ME.n)+' ('+esc(ME.u)+')':esc(SC.email))}${row('Última vez',Y.last||'—')}${row('Pendientes por enviar',pend)}${row('Registros en este equipo',S.ops.length)}
+     <div class="actions"><button class="btn primary" data-act="syNow">Sincronizar ahora</button>${AUTH?'':'<button class="btn danger" data-act="syOff">Desconectar</button>'}</div></div>`
     :`<div class="note">La sincronización es opcional. Mientras no la conectes, todo queda guardado solo en este ${LOCAL?'equipo':'celular'}.</div>`)
    +(conn&&Y.msg&&Y.status!=='idle'?`<div class="alert">${esc(Y.msg)}</div>`:'')
-   +(conn?`<details class="card"><summary>Cambiar de cuenta o proyecto</summary>${form}</details>`:`<div class="card"><h3>Conectar con la nube</h3><div class="grid" style="gap:12px">${form}</div></div>`)
+   +(AUTH?'':(conn?`<details class="card"><summary>Cambiar de cuenta o proyecto</summary>${form}</details>`:`<div class="card"><h3>Conectar con la nube</h3><div class="grid" style="gap:12px">${form}</div></div>`))
    +`<div class="note">Cada venta, carga de stock y ajuste se envía como un registro propio, así el stock no se pisa si vendes desde la PC y el celular a la vez. En precios, costos y dólar gana el último cambio. La contraseña no se guarda: solo queda la sesión en este ${LOCAL?'equipo':'celular'}.</div>`;
 }
 const vSync=()=>head('Sincronización')+syncCards();
@@ -721,7 +895,7 @@ function vHome(){
    <div class="card"><h3>Stock bajo</h3><div class="big-n ${low.length?'neg':''}">${low.length} <span style="font-size:15px;font-weight:500" class="muted">producto${low.length===1?'':'s'}</span></div>
    ${low.length?`<div class="small muted">${low.map(p=>esc(p.name)).join(', ')}</div>`:`<div class="small muted">Aviso cuando quedan ${S.lowStock} o menos</div>`}</div></div>
    <button class="btn primary big" data-go="venta">+ REGISTRAR VENTA</button>
-   <div class="grid nav">${[['productos','PRODUCTOS'],['clientes','CLIENTES'],['servicios','SERVICIOS'],['reportes','REPORTES'],['gastos','GASTOS'],['respaldos','RESPALDOS'],['papelera','PAPELERA'],['config','CONFIGURACIÓN']].map(b=>`<button class="btn" data-go="${b[0]}">${b[1]}</button>`).join('')}</div>
+   <div class="grid nav">${[['productos','PRODUCTOS'],['clientes','CLIENTES'],['servicios','SERVICIOS'],['reportes','REPORTES'],['gastos','GASTOS'],['respaldos','RESPALDOS'],['papelera','PAPELERA'],['usuarios','USUARIOS'],['config','CONFIGURACIÓN']].map(b=>`<button class="btn" data-go="${b[0]}">${b[1]}</button>`).join('')}</div>
    <h3 style="margin:22px 0 10px;font-size:17px">Ventas de ${mlabel(m)}</h3>`
    +table([['Fecha'],['Detalle'],['Cliente'],['Total',1],['Ganancia',1],['']],rows,`Todavía no hay ventas en ${mlabel(m)}. Registra la primera con el botón azul.`);
 }
@@ -1127,20 +1301,20 @@ function exportar(formato){
 
 /* ---------------- RESPALDOS ---------------- */
 function vRespaldosPC(){
-  const rows=S.log.slice(0,300).map(l=>`<tr class="${l.x?'und':''}"><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td></tr>`);
+  const rows=S.log.slice(0,300).map(l=>`<tr class="${l.x?'und':''}"><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td><td>${esc(l.u||'—')}</td></tr>`);
   return head('Respaldos e historial')+`<div class="grid two"><div class="card rows"><h3>Copias de seguridad</h3>
    ${row('Carpeta de copias','<span id="bk_dir" style="word-break:break-all">…</span>')}
    ${row('Copia automática','<label><input type="checkbox" id="bk_auto"> una vez al día</label>')}
    ${row('Guardar las últimas','<span><input class="num" style="width:80px" id="bk_keep" inputmode="numeric"> copias automáticas</span>')}
    <div class="actions"><button class="btn primary" data-act="bkCrear">Crear copia ahora</button><button class="btn" data-act="bkCarpeta">Cambiar carpeta…</button><button class="btn" data-act="bkArchivo">Restaurar desde otro archivo…</button></div></div>
    <div class="card"><h3>Copias guardadas</h3><div id="bk_list" class="muted">Buscando…</div></div></div>
-   <h3 style="margin:22px 0 10px;font-size:17px">Historial de modificaciones</h3>`+table([['Fecha y hora'],['Tipo'],['Detalle']],rows,'Todavía no hay modificaciones registradas.');
+   <h3 style="margin:22px 0 10px;font-size:17px">Historial de modificaciones</h3>`+table([['Fecha y hora'],['Tipo'],['Detalle'],['Usuario']],rows,'Todavía no hay modificaciones registradas.');
 }
 function vRespaldos(){
   if(LOCAL)return vRespaldosPC();
-  const rows=S.log.slice(0,300).map(l=>`<tr class="${l.x?'und':''}"><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td></tr>`);
+  const rows=S.log.slice(0,300).map(l=>`<tr class="${l.x?'und':''}"><td>${esc(l.t)}</td><td>${esc(l.tipo)}</td><td class="wrapc">${esc(l.det)}</td><td>${esc(l.u||'—')}</td></tr>`);
   return head('Historial')+`<div class="note">Las copias de seguridad en archivo se hacen en la computadora. En este celular los datos quedan guardados en el equipo y, si conectaste la sincronización, también en la nube.</div>
-   <h3 style="margin:18px 0 10px;font-size:17px">Historial de modificaciones</h3>`+table([['Fecha y hora'],['Tipo'],['Detalle']],rows,'Todavía no hay modificaciones registradas.');
+   <h3 style="margin:18px 0 10px;font-size:17px">Historial de modificaciones</h3>`+table([['Fecha y hora'],['Tipo'],['Detalle'],['Usuario']],rows,'Todavía no hay modificaciones registradas.');
 }
 function cargarBk(){
   if(!LOCAL)return;
@@ -1164,7 +1338,7 @@ function vConfig(){
   return head('Configuración')+`<div class="card rows">${row('Negocio','IBD-TECH')}${row('Moneda de venta','Guaraníes (G.)')}${row('Contraseña al iniciar','No se pide')}${row('Funciona sin Internet','Sí')}
    ${row('Avisar stock bajo desde (unidades)',`<input class="num" style="width:90px" data-cfg="low" inputmode="numeric" value="${S.lowStock}">`)}
    ${LOCAL?row('Datos guardados en',`<span style="word-break:break-all">${esc(r.datos||'')}</span> <button class="btn sm" data-open="datos">Abrir</button>`):''}
-   ${LOCAL?row('Reportes exportados en',`<span style="word-break:break-all">${esc(r.reportes||'')}</span> <button class="btn sm" data-open="reportes">Abrir</button>`):''}</div>`+syncCards()+vPapeleraCard()+vReinicio();
+   ${LOCAL?row('Reportes exportados en',`<span style="word-break:break-all">${esc(r.reportes||'')}</span> <button class="btn sm" data-open="reportes">Abrir</button>`):''}</div>`+syncCards()+'<div class="admin-only">'+vPapeleraCard()+vReinicio()+'</div>';
 }
 const IC={
  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10"/></svg>',
@@ -1172,7 +1346,7 @@ const IC={
  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
  more:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/></svg>'};
 function vMas(){
-  const it=[['clientes','Clientes','Historial de compras'],['servicios','Servicios','Instalación, transporte…'],['gastos','Gastos de compras','Lotes y proveedores'],['reportes','Reportes','Ventas y ganancia'],['respaldos',LOCAL?'Respaldos e historial':'Historial',LOCAL?'Copias de seguridad':'Cambios registrados'],['papelera','Papelera','Recuperar lo borrado'],['config','Configuración','Sincronización, stock bajo, reinicio y rutas']];
+  const it=[['clientes','Clientes','Historial de compras'],['servicios','Servicios','Instalación, transporte…'],['gastos','Gastos de compras','Lotes y proveedores'],['reportes','Reportes','Ventas y ganancia'],['respaldos',LOCAL?'Respaldos e historial':'Historial',LOCAL?'Copias de seguridad':'Cambios registrados'],['papelera','Papelera','Recuperar lo borrado'],['usuarios','Usuarios','Crear y administrar personas'],['config','Configuración','Sincronización, stock bajo, reinicio y rutas']];
   return '<div class="vh"><h2>Más</h2></div><div class="list">'+it.map(i=>`<button class="item" data-go="${i[0]}"><div class="grow"><b>${i[1]}</b><span class="small muted">${i[2]}</span></div><span class="muted">›</span></button>`).join('')+'</div>';
 }
 const TABV={home:'home',productos:'productos',venta:'venta'};
@@ -1183,23 +1357,32 @@ function renderTabs(){
 }
 
 /* ---------------- control principal ---------------- */
-const VIEWS={home:vHome,productos:vProductos,venta:vVenta,clientes:vClientes,servicios:vServicios,reportes:vReportes,gastos:vGastos,respaldos:vRespaldos,config:vConfig,papelera:vPapelera,sync:vSync,mas:vMas};
+const VIEWS={home:vHome,productos:vProductos,venta:vVenta,clientes:vClientes,servicios:vServicios,reportes:vReportes,gastos:vGastos,respaldos:vRespaldos,config:vConfig,papelera:vPapelera,sync:vSync,usuarios:vUsuarios,mas:vMas};
 const BIND={productos:bindProductos,venta:bindVenta,respaldos:cargarBk};
 function render(top){
   if(!S.loaded){$('#view').innerHTML='<div class="card muted">Cargando…</div>';return}
+  if(AUTH&&!ME){if($('#login').hidden)showLogin();return}
+  if(AUTH)hideLogin();
+  document.body.classList.toggle('vend',AUTH&&!!ME&&ME.r!=='admin');
+  $('#who').hidden=!(AUTH&&ME);if(AUTH&&ME)$('#whoTxt').innerHTML='<b>'+esc(ME.n)+'</b> · '+(ME.legacy?'sin usuarios activados':ME.r==='admin'?'Administrador':'Vendedor');
   $('#mes').innerHTML=Object.keys(S.months).sort().reverse().map(k=>`<option value="${k}"${k===S.month?' selected':''}>${mlabel(k)}</option>`).join('')+'<option value="__add">+ Agregar mes…</option>';
   $('#view').innerHTML=VIEWS[S.view]();
   if(BIND[S.view])BIND[S.view]();
   updBadge();renderTabs();updateUR();
   persist();if(top)window.scrollTo(0,0);
 }
-function go(v){if(v==='sync'){S.view='config';render(true);const c=$('#syncCard');if(c)c.scrollIntoView({block:'start'});return}
+function go(v){if((v==='usuarios'||v==='papelera')&&!esAdmin()){toast('Esa sección es solo para el administrador');return}
+  if(v==='usuarios'){S.view='usuarios';US.list=null;US.msg='';render(true);cargarUsuarios();return}
+  if(v==='sync'){S.view='config';render(true);const c=$('#syncCard');if(c)c.scrollIntoView({block:'start'});return}
   S.view=v;if(v==='venta')resetRv();if(v==='productos')S.draft=null;render(true)}
 
 document.addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;
   const D=t.dataset;
   if(D.ur){doUR(D.ur);return}
+  if(D.upass){accionUsuario({accion:'password'},D.upass);return}
+  if(D.urol){const x=(US.list||[]).find(v=>v.user_id===D.urol);if(x)accionUsuario({accion:'rol',rol:x.rol==='admin'?'vendedor':'admin'},D.urol);return}
+  if(D.uact){const x=(US.list||[]).find(v=>v.user_id===D.uact);if(x)accionUsuario({accion:'activo',activo:!x.activo},D.uact);return}
   if(D.go){go(D.go);return}
   if(D.pick){startDraft(+D.pick);render();return}
   if(D.anular){anular(+D.anular);return}
@@ -1248,6 +1431,10 @@ document.addEventListener('click',e=>{
     emit('expense.add',{id:newId(),fecha:f,month:f.slice(0,7),lote,prov:clean($('#g_v').value),mon,imp:pos(mon==='USD'?pDec($('#g_i').value):pMoney($('#g_i').value)),dol:pos(pMoney($('#g_d').value)),env:pos(pMoney($('#g_e').value)),otr:pos(pMoney($('#g_o').value)),obs:clean($('#g_b').value)},[['Compra','Gasto de compra registrado: '+lote]]);toast('Compra registrada');render()}
   else if(a==='syConnect')syConnect();
   else if(a==='syNow'){toast('Sincronizando…');trigSync(0)}
+  else if(a==='login')doLogin();
+  else if(a==='logout')doLogout();
+  else if(a==='nuevoUsuario')modalUsuario();
+  else if(a==='copiarEnlace')copiarEnlace();
   else if(a==='syOff')modal('¿Desconectar la sincronización?','<p style="margin-top:0">Tus datos siguen guardados en este equipo. Solo se deja de enviar y recibir.</p>',[{label:'Cancelar',cls:'ghost'},{label:'Desconectar',cls:'danger',fn:()=>{SC=null;scSave();Y.status='off';Y.msg='';render()}}]);
   else if(a==='export')exportar(D.f);
   else if(a==='bkCrear')api('respaldo/crear',{}).then(r=>{if(!r.ok)throw new Error(r.error);toast('Copia creada');render()}).catch(e=>toast('No se pudo crear la copia: '+e.message));
@@ -1289,6 +1476,9 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',e=>{
   const t=e.target;
+  if(t.id==='lg_show'){$('#lg_p').type=t.checked?'text':'password';return}
+  if(t.id==='u_show'){$('#u_p').type=t.checked?'text':'password';return}
+  if(t.id==='u_show2'){$('#u_p2').type=t.checked?'text':'password';return}
   if(t.id==='rs_v'||t.id==='rs_c'||t.id==='rs_g'){S.rs[t.id.slice(3)]=t.checked;render();return}
   if(t.id==='mes'&&t.value==='__add'){t.value=S.month;modalMes();return}
   if(t.id==='mes'){S.month=t.value;S.draft=null;S.pid=null;if(S.view==='venta')resetRv();render();return}
@@ -1300,11 +1490,12 @@ document.addEventListener('change',e=>{
 document.addEventListener('focusout',e=>{if(Y.dirty){Y.dirty=false;setTimeout(()=>{if(!typing())render()},0)}const t=e.target;if(t.classList&&t.classList.contains('money')&&t.value.trim()!=='')t.value=nf(pMoney(t.value))});
 $('#modal').addEventListener('mousedown',e=>{if(e.target.id==='modal')closeModal()});
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();
+  if(e.key==='Enter'&&e.target&&(e.target.id==='lg_u'||e.target.id==='lg_p')){e.preventDefault();doLogin();return}
   if(!(e.ctrlKey||e.metaKey)||e.altKey)return;const k=String(e.key).toLowerCase();
   const kind=(k==='z'&&!e.shiftKey)?'undo':(k==='y'||(k==='z'&&e.shiftKey))?'redo':null;if(!kind)return;
   const t=e.target,tag=t&&t.tagName;if(tag==='TEXTAREA'||tag==='SELECT'||(t&&t.isContentEditable))return;
   if(tag==='INPUT'&&!/^(checkbox|radio|button|submit)$/.test(t.type))return;
-  if(!S.loaded||!$('#modal').hidden||!$('#upd').hidden&&$('#upd').classList.contains('must'))return;
+  if(!S.loaded||(AUTH&&!ME)||!$('#modal').hidden||!$('#upd').hidden&&$('#upd').classList.contains('must'))return;
   e.preventDefault();doUR(kind)});
 
 /* ---------------- aviso de actualización ---------------- */
@@ -1341,7 +1532,7 @@ function ping(){api('ping',{}).then(()=>{if(fallas){fallas=0;estado('Datos guard
 function flush(){try{if(!S.loaded)return;const sn=snapshot();if(sn===lastSaved)return;
   if(LOCAL)fetch('/api/guardar',{method:'POST',keepalive:true,headers:{'X-Token':TOKEN,'Content-Type':'application/json'},body:'{"data":'+sn+'}'});else idbPut('datos',sn)}catch(e){}}
 window.addEventListener('pagehide',()=>{flush();if(LOCAL){try{navigator.sendBeacon('/api/cerrar',new Blob([JSON.stringify({token:TOKEN})],{type:'text/plain'}))}catch(e){}}});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else{trigSync(0);checkUpd()}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else{trigSync(0);checkUpd();verPerfil()}});
 window.addEventListener('online',()=>{trigSync(0);checkUpd()});
 window.addEventListener('offline',()=>{Y.status='offline';updBadge()});
 if(!LOCAL){
@@ -1351,7 +1542,7 @@ if(!LOCAL){
   if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 render();
-cargar().then(scLoad).then(c=>{SC=c&&c.refresh?c:null;if(LOCAL){ping();setInterval(ping,5000)}render(true);trigSync(0);checkUpd();setInterval(()=>{if(!document.hidden)trigSync(0)},20000)})
+cargar().then(scLoad).then(c=>{SC=c&&c.refresh?c:null;initAuth();if(LOCAL){ping();setInterval(ping,5000)}render(true);trigSync(0);verPerfil();checkUpd();setInterval(()=>{if(!document.hidden)trigSync(0)},20000);setInterval(()=>{if(!document.hidden)verPerfil()},300000)})
   .catch(()=>{$('#view').innerHTML='<div class="alert">'+(LOCAL?'No se pudo conectar con el programa. Ciérralo y ábrelo de nuevo.':'No se pudieron abrir los datos de este celular.')+'</div>'});
 })();
 </script>

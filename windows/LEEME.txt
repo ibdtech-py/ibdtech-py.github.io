@@ -141,6 +141,16 @@ NOVEDADES DE LA VERSION 1.2 (compras por lote)
   (arrastrala de nuevo en la misma pagina de tu sitio, en Deploys).
 
 =====================================================================
+NOVEDADES DE LA VERSION 1.5 (usuarios y contrasenas)
+----------------------------
+* En la WEB, ANDROID y IPHONE se entra con usuario y contrasena. Hay dos permisos:
+  Administrador (todo) y Vendedor (vende, anula, carga compras y ajusta stock; no edita ni borra).
+* El programa de WINDOWS sigue abriendo sin contrasena.
+* Pantalla USUARIOS (solo administrador): crear personas, cambiar contrasena y permiso, desactivar.
+* El historial muestra quien hizo cada cambio.
+* Para activarlo hay que hacer UNA vez los pasos de GUIA_USUARIOS.txt en Supabase
+  (archivos usuarios_supabase.sql y funcion_usuarios.ts).
+
 NOVEDADES DE LA VERSION 1.4
 ----------------------------
 * DESHACER y REHACER: dos botones arriba (flechas) y los atajos Ctrl+Z (deshacer)
