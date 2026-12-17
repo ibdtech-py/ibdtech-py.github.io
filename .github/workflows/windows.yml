@@ -1,6 +1,7 @@
 name: Instalador de Windows
 
-# Se ejecuta al crear una etiqueta de versión (por ejemplo v1.3.1) o a mano desde la pestaña Actions.
+# Se ejecuta a mano desde la pestaña Actions (Run workflow) o al crear una etiqueta de versión (v*).
+# La versión sale de windows/app.py (VERSION) y el instalador se publica en Releases.
 on:
   push:
     tags: ['v*']
@@ -44,7 +45,15 @@ jobs:
           path: windows/IBD-TECH-Setup.exe
 
       - name: Publicar en Releases
-        if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release create "${{ github.ref_name }}" IBD-TECH-Setup.exe --title "IBD-TECH ${{ github.ref_name }}" --notes "Instalador de IBD-TECH Gestión de Ventas para Windows 10/11. Descarga IBD-TECH-Setup.exe y ejecútalo. Tus datos se conservan al actualizar." --latest
+        run: |
+          $ver = (Select-String -Path app.py -Pattern "^VERSION = '([^']+)'").Matches[0].Groups[1].Value
+          $tag = "v$ver"
+          $notas = "Instalador de IBD-TECH Gestión de Ventas para Windows 10/11. Descarga IBD-TECH-Setup.exe y ejecútalo. Tus datos se conservan al actualizar."
+          gh release view $tag 2>$null
+          if ($LASTEXITCODE -eq 0) {
+            gh release upload $tag IBD-TECH-Setup.exe --clobber
+          } else {
+            gh release create $tag IBD-TECH-Setup.exe --target "${{ github.sha }}" --title "IBD-TECH $tag" --notes $notas --latest
+          }
