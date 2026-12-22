@@ -1,0 +1,40 @@
+name: Mantener Supabase activo
+
+# Cada 3 días hace una consulta muy pequeña a la base de datos.
+# Así Supabase ve actividad y no pausa el proyecto por inactividad (plan gratuito).
+on:
+  schedule:
+    - cron: '23 11 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  consulta:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Consulta pequeña a la base de datos
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_KEY: ${{ secrets.SUPABASE_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_KEY" ]; then
+            echo "::error::Faltan los secretos SUPABASE_URL y SUPABASE_KEY (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          code=$(curl -sS -o respuesta.txt -w '%{http_code}' --retry 3 --retry-delay 10 --retry-all-errors \
+            -X POST "${SUPABASE_URL%/}/rest/v1/rpc/ping" \
+            -H "apikey: $SUPABASE_KEY" -H "Content-Type: application/json" -d '{}')
+          echo "Respuesta de Supabase: $code"
+          if [ "$code" != "200" ]; then
+            echo "::error::Supabase respondió $code. Revisa que se haya ejecutado mantener_activo.sql y que los secretos estén bien."
+            exit 1
+          fi
+          echo "Consulta correcta: la base de datos respondió."
+
+      - name: Mantener activa esta tarea (GitHub apaga las tareas programadas tras 60 días sin actividad)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${{ github.repository }}/actions/workflows/mantener-activo.yml/enable" || echo "No se pudo renovar (no es grave)."
