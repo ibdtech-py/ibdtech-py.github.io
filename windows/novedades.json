@@ -2,6 +2,8 @@
  "fecha": "2026-12-28",
  "obligatoria": false,
  "novedades": [
-  "Reportes: el valor a la venta ahora suma cada compra con su propio precio de venta (sin importar el mes ni el año)"
+  "Reportes: el valor a la venta ahora suma cada compra con su propio precio de venta (sin importar el mes ni el año)",
+  "Copias de seguridad: ya no fallan con OneDrive; si una carpeta falla, la copia se guarda en una carpeta de reserva y se avisa",
+  "Respaldos: nuevo botón «Escribir la ruta…» para elegir la carpeta de copias a mano"
  ]
 }

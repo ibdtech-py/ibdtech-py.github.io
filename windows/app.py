@@ -22,7 +22,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from xml.sax.saxutils import escape as xml_escape
 
 APP = 'IBD-TECH'
-VERSION = '1.5.1'
+VERSION = '1.5.2'
 PUERTO = int(os.environ.get('IBD_PORT', '8765'))
 SIN_VENTANA = bool(os.environ.get('IBD_NO_BROWSER'))
 TOKEN = secrets.token_urlsafe(24)
@@ -143,44 +143,99 @@ def _ahora():
     return dt.datetime.now().strftime('%Y-%m-%d_%H-%M-%S')
 
 
+def carpeta_reserva():
+    """Carpeta local (fuera de OneDrive) donde se guarda la copia si la carpeta elegida falla."""
+    return os.path.join(DATA_DIR, 'Respaldos')
+
+
+def _copiar_seguro(origen, carpeta, nombre):
+    """Copia el archivo leyendo y escribiendo sus bytes (sin copiar fecha/permisos, que es lo que
+    falla con OneDrive), reintenta unas veces y comprueba que quedó completo."""
+    os.makedirs(carpeta, exist_ok=True)
+    destino = os.path.join(carpeta, nombre)
+    ultimo = None
+    for intento in range(4):
+        try:
+            with open(origen, 'rb') as f:
+                datos = f.read()
+            with open(destino, 'wb') as g:
+                g.write(datos)
+                g.flush()
+                os.fsync(g.fileno())
+            if os.path.getsize(destino) != len(datos):
+                raise OSError('La copia quedó incompleta.')
+            return destino
+        except Exception as e:  # reintenta: OneDrive/antivirus a veces bloquean un instante
+            ultimo = e
+            time.sleep(0.6 * (intento + 1))
+    raise ultimo
+
+
+def _explicar(e):
+    if isinstance(e, PermissionError):
+        return 'Windows no permite escribir en esa carpeta.'
+    if isinstance(e, FileNotFoundError):
+        return 'Windows no encuentra la carpeta (puede estar en OneDrive sin conexión o haberse borrado).'
+    return str(e) or e.__class__.__name__
+
+
 def crear_respaldo(auto=False):
+    """Devuelve {'nombre', 'carpeta', 'aviso'}. Si la carpeta elegida falla, guarda en la de reserva."""
     with LOCK:
         cfg = leer_config()
         if not os.path.exists(DATA_FILE):
             raise ValueError('Todavía no hay datos para respaldar.')
-        os.makedirs(cfg['respaldos_dir'], exist_ok=True)
         nombre = 'IBD-TECH_%s_%s.json' % ('auto' if auto else 'manual', _ahora())
-        shutil.copy2(DATA_FILE, os.path.join(cfg['respaldos_dir'], nombre))
+        aviso = ''
+        try:
+            _copiar_seguro(DATA_FILE, cfg['respaldos_dir'], nombre)
+            carpeta = cfg['respaldos_dir']
+        except Exception as e1:
+            registrar_error('Copia en la carpeta elegida falló: ' + traceback.format_exc())
+            try:
+                carpeta = carpeta_reserva()
+                _copiar_seguro(DATA_FILE, carpeta, nombre)
+            except Exception as e2:
+                raise ValueError('No se pudo guardar la copia. %s Tampoco se pudo en la carpeta de reserva (%s).'
+                                 % (_explicar(e1), _explicar(e2)))
+            aviso = ('La carpeta elegida falló (%s) y la copia quedó en la carpeta de reserva: %s'
+                     % (_explicar(e1), carpeta))
         if auto:
             _podar(cfg)
-        return nombre
+        return {'nombre': nombre, 'carpeta': carpeta, 'aviso': aviso}
 
 
 def _podar(cfg):
-    try:
-        autos = sorted(f for f in os.listdir(cfg['respaldos_dir'])
-                       if f.startswith('IBD-TECH_auto_') and f.endswith('.json'))
-        mantener = max(1, int(cfg.get('mantener') or 30))
-        for f in autos[:-mantener]:
-            os.remove(os.path.join(cfg['respaldos_dir'], f))
-    except Exception:
-        registrar_error('No se pudo limpiar copias viejas: ' + traceback.format_exc())
+    for carpeta in (cfg['respaldos_dir'], carpeta_reserva()):
+        try:
+            if not os.path.isdir(carpeta):
+                continue
+            autos = sorted(f for f in os.listdir(carpeta)
+                           if f.startswith('IBD-TECH_auto_') and f.endswith('.json'))
+            mantener = max(1, int(cfg.get('mantener') or 30))
+            for f in autos[:-mantener]:
+                os.remove(os.path.join(carpeta, f))
+        except Exception:
+            registrar_error('No se pudo limpiar copias viejas: ' + traceback.format_exc())
 
 
 def listar_respaldos():
     cfg = leer_config()
     items = []
     carpeta = cfg['respaldos_dir']
-    if os.path.isdir(carpeta):
-        for f in os.listdir(carpeta):
-            if f.startswith('IBD-TECH_') and f.endswith('.json'):
-                p = os.path.join(carpeta, f)
+    vistos = set()
+    for dirx in (carpeta, carpeta_reserva()):
+      if os.path.isdir(dirx):
+        for f in os.listdir(dirx):
+            if f.startswith('IBD-TECH_') and f.endswith('.json') and f not in vistos:
+                vistos.add(f)
+                p = os.path.join(dirx, f)
                 try:
                     st = os.stat(p)
                 except OSError:
                     continue
                 tipo = 'Automática' if '_auto_' in f else ('Manual' if '_manual_' in f else 'Antes de restaurar')
-                items.append({'nombre': f, 'tipo': tipo, 'tam': st.st_size, 'mtime': st.st_mtime,
+                items.append({'nombre': f, 'tipo': tipo + (' · carpeta de reserva' if dirx != carpeta else ''), 'tam': st.st_size, 'mtime': st.st_mtime,
                               'fecha': dt.datetime.fromtimestamp(st.st_mtime).strftime('%d/%m/%Y %H:%M')})
     items.sort(key=lambda x: x['mtime'], reverse=True)
     return {'carpeta': carpeta, 'auto': cfg['auto'], 'mantener': cfg['mantener'], 'items': items[:200]}
@@ -193,6 +248,8 @@ def restaurar(nombre=None, ruta=None):
             origen = ruta
         elif nombre:
             origen = os.path.join(cfg['respaldos_dir'], os.path.basename(nombre))
+            if not os.path.isfile(origen):
+                origen = os.path.join(carpeta_reserva(), os.path.basename(nombre))
         else:
             raise ValueError('Falta elegir la copia.')
         if not os.path.isfile(origen):
@@ -207,9 +264,15 @@ def restaurar(nombre=None, ruta=None):
         if not (formato_nuevo or formato_viejo):
             raise ValueError('Ese archivo no es una copia de IBD-TECH.')
         if os.path.exists(DATA_FILE):
-            os.makedirs(cfg['respaldos_dir'], exist_ok=True)
-            shutil.copy2(DATA_FILE, os.path.join(cfg['respaldos_dir'],
-                                                 'IBD-TECH_antes-de-restaurar_%s.json' % _ahora()))
+            nom = 'IBD-TECH_antes-de-restaurar_%s.json' % _ahora()
+            try:
+                _copiar_seguro(DATA_FILE, cfg['respaldos_dir'], nom)
+            except Exception:
+                try:
+                    _copiar_seguro(DATA_FILE, carpeta_reserva(), nom)
+                except Exception:
+                    raise ValueError('No pude guardar una copia de lo que tienes ahora antes de restaurar, '
+                                     'así que no se restauró nada. Revisa la carpeta de copias.')
         guardar_datos(d)
 
 
@@ -232,8 +295,13 @@ def _powershell(script):
         return ''
     flags = 0x08000000  # sin ventana negra
     previo = '[Console]::OutputEncoding=[Text.Encoding]::UTF8;Add-Type -AssemblyName System.Windows.Forms;'
-    r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', previo + script],
-                       capture_output=True, timeout=900, creationflags=flags)
+    ESTADO['dialogo'] = True
+    try:
+        r = subprocess.run(['powershell', '-NoProfile', '-STA', '-Command', previo + script],
+                           capture_output=True, timeout=900, creationflags=flags)
+    finally:
+        ESTADO['dialogo'] = False
+        ESTADO['ultimo_ping'] = time.time()
     return r.stdout.decode('utf-8', 'replace').strip()
 
 
@@ -414,7 +482,7 @@ def _exportar_pdf(ruta, rep):
 
 
 # ---------------------------------------------------------------- servidor
-ESTADO = {'ultimo_ping': 0.0, 'visto': False, 'cerrar_en': None}
+ESTADO = {'ultimo_ping': 0.0, 'visto': False, 'cerrar_en': None, 'dialogo': False}
 
 
 class Manejador(BaseHTTPRequestHandler):
@@ -499,13 +567,31 @@ class Manejador(BaseHTTPRequestHandler):
             r['ok'] = True
             return r
         if ruta == 'respaldo/crear':
-            return {'ok': True, 'nombre': crear_respaldo(auto=False)}
+            r = crear_respaldo(auto=False)
+            r['ok'] = True
+            return r
         if ruta == 'respaldo/carpeta':
             cfg = leer_config()
-            nueva = elegir_carpeta(cfg['respaldos_dir'])
-            if not nueva:
-                return {'ok': True, 'cancelado': True}
-            os.makedirs(nueva, exist_ok=True)
+            escrita = (b.get('ruta') or '').strip().strip('"')
+            if escrita:      # la ruta se escribió a mano
+                nueva = os.path.abspath(os.path.expandvars(os.path.expanduser(escrita)))
+            else:
+                try:
+                    nueva = elegir_carpeta(cfg['respaldos_dir'])
+                except Exception:
+                    registrar_error('No se pudo abrir la ventana de carpetas: ' + traceback.format_exc())
+                    return {'ok': False, 'error': 'No se pudo abrir la ventana para elegir carpeta. '
+                            'Usa el botón «Escribir la ruta…».'}
+                if not nueva:
+                    return {'ok': True, 'cancelado': True}
+            try:             # prueba real: crear la carpeta y escribir un archivito
+                os.makedirs(nueva, exist_ok=True)
+                prueba = os.path.join(nueva, '.prueba_ibd')
+                with open(prueba, 'w', encoding='utf-8') as f:
+                    f.write('ok')
+                os.remove(prueba)
+            except Exception as e:
+                return {'ok': False, 'error': 'No se puede guardar en esa carpeta. ' + _explicar(e)}
             cfg['respaldos_dir'] = nueva
             guardar_config(cfg)
             return {'ok': True, 'carpeta': nueva}
@@ -593,7 +679,7 @@ def vigilante():
         ahora = time.time()
         if ESTADO['cerrar_en'] and ahora >= ESTADO['cerrar_en']:
             salir()
-        if ESTADO['visto'] and ahora - ESTADO['ultimo_ping'] > 180:
+        if ESTADO['visto'] and not ESTADO.get('dialogo') and ahora - ESTADO['ultimo_ping'] > 600:
             salir()
         if not ESTADO['visto'] and ahora - INICIO > 120:
             salir()

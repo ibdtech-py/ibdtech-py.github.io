@@ -141,6 +141,16 @@ NOVEDADES DE LA VERSION 1.2 (compras por lote)
   (arrastrala de nuevo en la misma pagina de tu sitio, en Deploys).
 
 =====================================================================
+NOVEDADES DE LA VERSION 1.5.2
+-----------------------------
+- Copias de seguridad: se arreglo el error "El sistema no puede encontrar el archivo" que
+  aparecia cuando la carpeta de copias estaba en OneDrive. Ahora reintenta y comprueba la copia.
+- Si la carpeta elegida falla, la copia se guarda en una carpeta de reserva (dentro de la carpeta
+  de datos del programa) y aparece un aviso claro. Esas copias tambien salen en la lista.
+- Respaldos: boton nuevo "Escribir la ruta..." para elegir la carpeta escribiendola.
+- Si el programa interno deja de responder, ahora el mensaje dice que hacer.
+
+=====================================================================
 NOVEDADES DE LA VERSION 1.5.1
 -----------------------------
 - Reportes > Inventario actual: el "Valor a la venta" ahora se calcula compra por compra
