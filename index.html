@@ -173,7 +173,7 @@ details.card .fld{margin-top:12px}
     <span class="muted small">Cada mes guarda sus propios precios, costos y dólar.</span>
     <div class="who" id="who" hidden><span id="whoTxt"></span><button class="btn sm ghost" data-act="logout">Salir</button></div></div>
   <main id="view"></main>
-  <footer class="cred foot"><b>Creado por Ivan Baez</b><span>San Lorenzo - Paraguay</span><span>Tel: +595972250873</span><span>Versión 1.5.0</span></footer>
+  <footer class="cred foot"><b>Creado por Ivan Baez</b><span>San Lorenzo - Paraguay</span><span>Tel: +595972250873</span><span>Versión 1.5.1</span></footer>
 </div>
 <div id="login" hidden></div>
 <div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true" aria-labelledby="mt"><h3 id="mt"></h3><div id="mb"></div><div id="ma"></div></div></div>
@@ -184,7 +184,7 @@ details.card .fld{margin-top:12px}
 (function(){
 'use strict';
 const TOKEN='@@TOKEN@@';
-const APP_VER='1.5.0';
+const APP_VER='1.5.1';
 const MES=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
 const $=(s,r)=>(r||document).querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -459,7 +459,7 @@ function applyOp(o){
     if(!p.n&&(f.peso!==undefined||f.factor!==undefined))S.lots.forEach(l=>{if(l.leg&&l.pid===pid&&l.month===p.m){if(f.peso!==undefined)l.peso=f.peso;if(f.factor!==undefined)l.factor=f.factor}});
     Object.assign(r,f);r.copiado=false;break}
   case 'lot.add':{ensureMonth(p.m);const pid=P(p.pid),r=ensure(pid,p.m);
-    addLot({id:p.id,pid,m:p.m,date:p.date,time:p.time,ts:o.ts,qty:p.qty,costoUsd:p.c,peso:p.peso,factor:p.k,dolar:p.d});
+    addLot({id:p.id,pid,m:p.m,date:p.date,time:p.time,ts:o.ts,qty:p.qty,costoUsd:p.c,peso:p.peso,factor:p.k,dolar:p.d,pv:p.precio>0?p.precio:0});
     r.peso=p.peso;r.factor=p.k;r.copiado=false;
     if(p.d>0)S.months[p.m].dolar=p.d;
     if(p.precio>0)r.precio=p.precio;
@@ -1256,9 +1256,11 @@ function repData(){
   const units=prods.reduce((s,b)=>s+b.q,0);
   return {list,per,prods,servs,units,fact:sum(list,'total'),gan:sum(list,'profit')};
 }
+/* precio de venta de cada compra: solo se usa para el 'Valor a la venta' de Reportes; compras sin precio guardado usan el de su mes */
+function precioLote(l){if(l.pv>0)return l.pv;const r=rec(l.pid,l.month);return r?r.precio:0}
 function invData(){   // inventario: todo lo que queda disponible hoy, de todos los meses y años
   const rows=[];let u=0,inv=0,venta=0,n=0;
-  S.catalog.forEach(p=>{const ls=lotsOf(p.id);if(!ls.length)return;const disp=sum(ls,'rem'),vi=ls.reduce((t,l)=>t+Math.max(0,l.rem)*lotUnit(l).total,0),rr=rec(p.id,S.month),pv=rr?rr.precio:0,vv=Math.max(0,disp)*pv;
+  S.catalog.forEach(p=>{const ls=lotsOf(p.id);if(!ls.length)return;const disp=sum(ls,'rem'),vi=ls.reduce((t,l)=>t+Math.max(0,l.rem)*lotUnit(l).total,0),vv=ls.reduce((t,l)=>t+Math.max(0,l.rem)*precioLote(l),0);
     u+=disp;inv+=vi;venta+=vv;if(disp>0)n++;
     rows.push({n:p.name,disp,comp:compMes(p.id,S.month),vend:vendMes(p.id,S.month),inv:vi,venta:vv})});
   return {rows,u,inv,venta,n};

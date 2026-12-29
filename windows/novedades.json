@@ -1,9 +1,7 @@
 {
- "fecha": "2026-12-17",
+ "fecha": "2026-12-28",
  "obligatoria": false,
  "novedades": [
-  "Usuarios y contraseñas: ingreso en web, Android e iPhone",
-  "Permisos: Administrador y Vendedor",
-  "Pantalla Usuarios para crear, desactivar y cambiar contraseñas"
+  "Reportes: el valor a la venta ahora suma cada compra con su propio precio de venta (sin importar el mes ni el año)"
  ]
 }

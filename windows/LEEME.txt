@@ -141,6 +141,15 @@ NOVEDADES DE LA VERSION 1.2 (compras por lote)
   (arrastrala de nuevo en la misma pagina de tu sitio, en Deploys).
 
 =====================================================================
+NOVEDADES DE LA VERSION 1.5.1
+-----------------------------
+- Reportes > Inventario actual: el "Valor a la venta" ahora se calcula compra por compra
+  (unidades disponibles de cada compra x el precio de venta de esa compra), sin importar
+  el mes ni el ano. Ejemplo: 2 u a 180.000 y 3 u a 200.000 = 960.000.
+- Las compras viejas usan el precio de venta que tenian al cargarse.
+- El "Valor invertido" no cambia. No se modifico nada mas.
+
+=====================================================================
 NOVEDADES DE LA VERSION 1.5 (usuarios y contrasenas)
 ----------------------------
 * En la WEB, ANDROID y IPHONE se entra con usuario y contrasena. Hay dos permisos:
