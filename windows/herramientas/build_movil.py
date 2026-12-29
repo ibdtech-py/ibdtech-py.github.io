@@ -8,13 +8,16 @@ html=open(ROOT+'/web/index.html',encoding='utf-8').read().replace('@@VERSION@@',
 assert '@@TOKEN@@' in html
 open(OUT+'/index.html','w',encoding='utf-8').write(html)
 fonts=glob.glob('/usr/share/fonts/**/*Bold*.ttf',recursive=True)
+LOGO=Image.open(ROOT+'/herramientas/logo_ibd.png').convert('RGB')
 def icon(size,margin=0.0):
-    im=Image.new('RGBA',(size,size),(8,12,20,255)); d=ImageDraw.Draw(im)
-    m=int(size*margin); s=size-2*m; w=max(2,s//14)
-    d.rounded_rectangle([m+w//2,m+w//2,m+s-1-w//2,m+s-1-w//2],radius=s//5,outline=(47,123,255,255),width=w)
-    f=ImageFont.truetype(fonts[0],int(s*0.36)) if fonts else ImageFont.load_default()
-    b=d.textbbox((0,0),'IBD',font=f); d.text((m+(s-(b[2]-b[0]))/2-b[0],m+(s-(b[3]-b[1]))/2-b[1]),'IBD',font=f,fill=(91,155,255,255))
-    return im
+    """Icono cuadrado con el logo de IBD-TECH centrado sobre fondo oscuro (margin = zona segura para iconos 'maskable')."""
+    from PIL import ImageFilter
+    bg=(2,3,8); im=Image.new('RGB',(size,size),bg)
+    pad=0.05+margin; w=int(size*(1-2*pad)); h=int(w*LOGO.height/LOGO.width)
+    r=LOGO.resize((w,h),Image.LANCZOS); f=Image.new('L',(w,h),0); e=max(2,int(w*0.04))
+    ImageDraw.Draw(f).rectangle([e,e,w-e,h-e],fill=255); f=f.filter(ImageFilter.GaussianBlur(e*0.8))
+    im.paste(r,((size-w)//2,(size-h)//2),f)
+    return im.convert('RGBA')
 icon(192).save(OUT+'/icon-192.png'); icon(512).save(OUT+'/icon-512.png'); icon(512,0.16).save(OUT+'/icon-maskable-512.png')
 shutil.copy(ROOT+'/web/favicon.ico',OUT+'/favicon.ico')
 json.dump({"name":"IBD-TECH Gestión de Ventas","short_name":"IBD-TECH","description":"Gestión de ventas, stock y ganancias","start_url":"./","scope":"./","display":"standalone","orientation":"portrait","background_color":"#080c14","theme_color":"#080c14","lang":"es",
