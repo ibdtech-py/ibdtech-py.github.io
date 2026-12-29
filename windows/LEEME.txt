@@ -141,6 +141,12 @@ NOVEDADES DE LA VERSION 1.2 (compras por lote)
   (arrastrala de nuevo en la misma pagina de tu sitio, en Deploys).
 
 =====================================================================
+NOVEDADES DE LA VERSION 1.5.4
+-----------------------------
+- El acceso directo (Escritorio y menu Inicio) ahora apunta a un archivo de icono propio, para que
+  Windows muestre el logo nuevo aunque tuviera guardado el icono viejo.
+
+=====================================================================
 NOVEDADES DE LA VERSION 1.5.3
 -----------------------------
 - Nuevo logo de IBD-TECH: en el encabezado, en la pantalla de ingreso y como icono del programa

@@ -2,7 +2,6 @@
  "fecha": "2026-12-28",
  "obligatoria": false,
  "novedades": [
-  "Nuevo logo de IBD-TECH en el encabezado, en el ingreso y como icono del programa",
-  "Inicio: la tarjeta «Stock bajo» se cambió por «Productos disponibles» (igual a la de Reportes)"
+  "El icono del acceso directo ahora usa el logo de IBD-TECH aunque Windows tenga guardado el icono viejo"
  ]
 }
